@@ -1,0 +1,107 @@
+[
+    {
+        "step": 1,
+        "training_loss": 4.698838472366333,
+        "elapsed_seconds": 0.7864352740000413
+    },
+    {
+        "step": 25,
+        "training_loss": 4.035736382007599,
+        "elapsed_seconds": 5.569048388000056
+    },
+    {
+        "step": 50,
+        "training_loss": 4.124987423419952,
+        "elapsed_seconds": 10.736223663000033
+    },
+    {
+        "step": 75,
+        "training_loss": 4.132548451423645,
+        "elapsed_seconds": 15.827489485000001
+    },
+    {
+        "step": 100,
+        "training_loss": 4.032296895980835,
+        "elapsed_seconds": 20.843993696999974
+    },
+    {
+        "step": 125,
+        "training_loss": 3.7805516719818115,
+        "elapsed_seconds": 26.049511337000013
+    },
+    {
+        "step": 150,
+        "training_loss": 3.7904961109161377,
+        "elapsed_seconds": 31.119069536999973
+    },
+    {
+        "step": 175,
+        "training_loss": 3.95805025100708,
+        "elapsed_seconds": 36.16982989500002
+    },
+    {
+        "step": 200,
+        "training_loss": 3.7111287117004395,
+        "elapsed_seconds": 41.425526804000015
+    },
+    {
+        "step": 225,
+        "training_loss": 3.7330660223960876,
+        "elapsed_seconds": 46.52134671299996
+    },
+    {
+        "step": 250,
+        "training_loss": 4.012584626674652,
+        "elapsed_seconds": 51.67493045499998
+    },
+    {
+        "step": 275,
+        "training_loss": 3.672101616859436,
+        "elapsed_seconds": 56.92003794499999
+    },
+    {
+        "step": 300,
+        "training_loss": 3.697639524936676,
+        "elapsed_seconds": 62.04671410900005
+    },
+    {
+        "step": 325,
+        "training_loss": 3.9988917112350464,
+        "elapsed_seconds": 67.317231902
+    },
+    {
+        "step": 350,
+        "training_loss": 3.6437414288520813,
+        "elapsed_seconds": 72.52783639300003
+    },
+    {
+        "step": 375,
+        "training_loss": 3.9282105565071106,
+        "elapsed_seconds": 77.73741272500001
+    },
+    {
+        "step": 400,
+        "training_loss": 3.8009248971939087,
+        "elapsed_seconds": 83.10227103800003
+    },
+    {
+        "step": 425,
+        "training_loss": 3.83587384223938,
+        "elapsed_seconds": 88.32770804699999
+    },
+    {
+        "step": 450,
+        "training_loss": 3.8587765097618103,
+        "elapsed_seconds": 93.65849792000006
+    },
+    {
+        "step": 475,
+        "training_loss": 3.8876134753227234,
+        "elapsed_seconds": 99.01926703599997
+    },
+    {
+        "step": 500,
+        "training_loss": 3.741856336593628,
+        "elapsed_seconds": 104.33288863799999
+    }
+]
