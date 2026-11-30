@@ -1,0 +1,12 @@
+[
+    {
+        "step": 1,
+        "training_loss": 4.698838472366333,
+        "elapsed_seconds": 1.7174076730000252
+    },
+    {
+        "step": 20,
+        "training_loss": 4.124470829963684,
+        "elapsed_seconds": 5.514681032999988
+    }
+]
