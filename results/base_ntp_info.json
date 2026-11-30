@@ -1,0 +1,30 @@
+{
+    "model_name": "distilbert/distilgpt2",
+    "model_type": "gpt2",
+    "hidden_size": 768,
+    "transformer_layers": 6,
+    "attention_heads": 12,
+    "prediction_heads": 1,
+    "vocabulary_size": 50257,
+    "total_parameters": 81912576,
+    "trainable_parameters": 81912576,
+    "device": "cuda",
+    "gpu": "Tesla T4",
+    "input_shape": [
+        1,
+        128
+    ],
+    "logits_shape": [
+        1,
+        128,
+        50257
+    ],
+    "initial_sample_loss": 4.151734352111816,
+    "verification": {
+        "forward_pass": "passed",
+        "target_shifting": "passed",
+        "cross_entropy_loss": "passed",
+        "backbone_gradient_flow": "passed",
+        "prediction_head_gradient_flow": "passed"
+    }
+}
