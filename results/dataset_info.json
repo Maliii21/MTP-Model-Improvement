@@ -1,0 +1,24 @@
+{
+    "dataset_name": "Salesforce/wikitext",
+    "dataset_config": "wikitext-2-raw-v1",
+    "tokenizer": "distilbert/distilgpt2",
+    "vocabulary_size": 50257,
+    "seed": 42,
+    "sequence_length": 128,
+    "raw_splits": {
+        "train": 36718,
+        "validation": 3760,
+        "test": 4358
+    },
+    "processed_splits": {
+        "train": 18686,
+        "validation": 1931,
+        "test": 2213
+    },
+    "preprocessing": {
+        "fixed_length_blocks": true,
+        "padding": false,
+        "drop_incomplete_block": true,
+        "labels_shifted": false
+    }
+}

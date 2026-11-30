@@ -1,0 +1,30 @@
+
+model_name: "distilbert/distilgpt2"
+
+dataset_name: "Salesforce/wikitext"
+dataset_config: "wikitext-2-raw-v1"
+
+seed: 42
+max_seq_length: 128
+
+training:
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 0.00005
+  max_steps: 500
+  optimizer: "adamw"
+  weight_decay: 0.01
+  fp16: true
+  logging_steps: 25
+
+mtp:
+  num_heads: 2
+  loss_weights: [1.0, 0.5]
+
+evaluation:
+  batch_size: 4
+  split: "validation"
+
+improvement:
+  method: "dynamic_loss_weighting"
+  target_metric: "validation_perplexity"
