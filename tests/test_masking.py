@@ -141,3 +141,30 @@ def test_mtp_loss_validation():
         mtp_loss((x, x), ids, mask, loss_weights=(1.0, -0.5))
     with pytest.raises(ValueError):
         mtp_loss((x, torch.zeros(1, 3, 6)), ids, mask)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_empty_targets_reject_nonfinite_logits(bad):
+    ids = torch.tensor([[10]])
+    mask = torch.ones_like(ids)
+    logits = torch.zeros(1, 1, 50)
+    logits[0, 0, 0] = bad
+    with pytest.raises(ValueError):
+        head_loss(logits, ids, mask, 2)
+
+
+def test_empty_targets_finite_logits_still_zero_with_grad():
+    ids = torch.tensor([[10]])
+    mask = torch.ones_like(ids)
+    logits = torch.randn(1, 1, 50, requires_grad=True)
+    loss = head_loss(logits, ids, mask, 2)
+    assert loss.item() == 0.0
+    loss.backward()
+    assert torch.isfinite(logits.grad).all()
+
+
+def test_valid_targets_with_nan_logits_are_not_silently_zero():
+    ids = torch.tensor([[1, 2, 3]])
+    mask = torch.ones_like(ids)
+    logits = torch.full((1, 3, 10), float("nan"))
+    assert not torch.isfinite(head_loss(logits, ids, mask, 1))

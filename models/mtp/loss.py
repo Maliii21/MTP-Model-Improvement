@@ -79,6 +79,11 @@ def head_loss(logits, ids, mask, k):
 
     # Return a differentiable zero if no valid targets exist.
     if targets.numel() == 0:
+        if not torch.isfinite(logits).all():
+            raise ValueError(
+                "Logits contain NaN or infinity; cannot compute "
+                "an empty-target loss."
+            )
         return logits.float().sum() * 0.0
 
     return F.cross_entropy(
