@@ -1,0 +1,32 @@
+{
+    "model": "Standard MTP",
+    "model_name": "distilbert/distilgpt2",
+    "experiment": "final",
+    "seed": 42,
+    "sequence_length": 128,
+    "batch_size": 4,
+    "gradient_accumulation_steps": 4,
+    "effective_batch_size": 16,
+    "learning_rate": 5e-05,
+    "optimizer": "AdamW",
+    "weight_decay": 0.01,
+    "fp16": true,
+    "loss_weights": [
+        1.0,
+        0.5
+    ],
+    "successful_optimizer_updates": 500,
+    "micro_steps": 2004,
+    "skipped_updates": 1,
+    "training_input_tokens": 1026048,
+    "average_training_loss": 8.089105943243899,
+    "training_time_seconds": 158.7342786129998,
+    "peak_gpu_memory_gib": 2.729666233062744,
+    "validation_sequences": 1931,
+    "total_parameters": 120509952,
+    "trainable_parameters": 120509952,
+    "validation_loss": 3.751104602006331,
+    "perplexity": 42.56807682306091,
+    "top1_accuracy": 0.3511052573632853,
+    "evaluation_tokens": 245237
+}

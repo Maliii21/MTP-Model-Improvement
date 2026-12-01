@@ -65,6 +65,39 @@ def test_head_loss_matches_manual_cross_entropy():
         assert torch.allclose(head_loss(logits, ids, mask, k), manual, atol=1e-6)
 
 
+@pytest.mark.parametrize("k, first_count, second_count", [(1, 4, 2), (2, 3, 1)])
+def test_head_loss_averages_valid_pairs_across_uneven_rows(k, first_count, second_count):
+    ids = torch.tensor([[1, 1, 1, 1, 1], [0, 0, 0, 8, 9]])
+    mask = torch.tensor([[1, 1, 1, 1, 1], [1, 1, 1, 0, 0]])
+    logits = torch.zeros(2, 5, 2)
+    logits[:, :, 1] = 4.0
+
+    # The first row has more valid pairs and a lower loss per pair.
+    # The out-of-vocabulary IDs 8 and 9 are excluded by the mask.
+    first_sum = F.cross_entropy(
+        logits[0, :first_count], torch.ones(first_count, dtype=torch.long), reduction="sum"
+    )
+    second_sum = F.cross_entropy(
+        logits[1, :second_count], torch.zeros(second_count, dtype=torch.long), reduction="sum"
+    )
+    expected = (first_sum + second_sum) / (first_count + second_count)
+
+    torch.testing.assert_close(head_loss(logits, ids, mask, k), expected)
+
+
+@pytest.mark.parametrize("k", [1, 2])
+def test_fully_masked_sequence_has_empty_pairs_and_zero_loss(k):
+    ids = torch.tensor([[0, 1, 2]])
+    mask = torch.zeros_like(ids)
+    logits = torch.ones(1, 3, 3)
+
+    predictions, targets = shifted(logits, ids, mask, k)
+
+    assert predictions.shape == (0, 3)
+    assert targets.shape == (0,)
+    assert head_loss(logits, ids, mask, k).item() == 0.0
+
+
 def test_uniform_logits_give_log_vocab():
     ids = torch.randint(0, 50, (2, 10))
     loss = head_loss(torch.zeros(2, 10, 50), ids, torch.ones_like(ids), 1)

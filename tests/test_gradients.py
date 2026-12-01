@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from models.mtp.loss import head_loss, mtp_loss
+from models.mtp.loss import head_loss, mtp_loss, shifted
 
 
 def _batch(vocab=64, b=2, t=12):
@@ -12,8 +12,8 @@ def _batch(vocab=64, b=2, t=12):
     return ids, torch.ones_like(ids)
 
 
-def check_grad(param):
-    g = param.grad
+def check_grad(tensor):
+    g = tensor.grad
     assert g is not None
     assert torch.isfinite(g).all()
     assert g.abs().sum().item() > 0
@@ -61,7 +61,8 @@ def test_full_loss_gradients(tiny_mtp):
     loss = mtp_loss(tiny_mtp(ids, mask), ids, mask)
     assert torch.isfinite(loss)
     loss.backward()
-    check_grad(tiny_mtp.base.transformer.h[0].attn.c_attn.weight)
+    for block in tiny_mtp.base.transformer.h:
+        check_grad(block.attn.c_attn.weight)
     check_grad(tiny_mtp.base.lm_head.weight)
     check_grad(tiny_mtp.head2.weight)
 
@@ -71,8 +72,12 @@ def test_aux_loss_alone_reaches_backbone_and_head2(tiny_mtp):
     tiny_mtp.train()
     ids, mask = _batch()
     tiny_mtp.zero_grad()
-    _, logits2 = tiny_mtp(ids, mask)
+    logits1, logits2 = tiny_mtp(ids, mask)
+    logits1.retain_grad()
+    logits2.retain_grad()
     head_loss(logits2, ids, mask, 2).backward()
+    assert logits1.grad is None
+    check_grad(logits2)
     check_grad(tiny_mtp.head2.weight)
     check_grad(tiny_mtp.base.transformer.h[0].attn.c_attn.weight)
 
@@ -81,10 +86,35 @@ def test_head1_loss_does_not_touch_head2(tiny_mtp):
     tiny_mtp.train()
     ids, mask = _batch()
     tiny_mtp.zero_grad(set_to_none=True)
-    logits1, _ = tiny_mtp(ids, mask)
+    logits1, logits2 = tiny_mtp(ids, mask)
+    logits1.retain_grad()
+    logits2.retain_grad()
     head_loss(logits1, ids, mask, 1).backward()
+    check_grad(logits1)
+    assert logits2.grad is None
     assert tiny_mtp.head2.weight.grad is None
     check_grad(tiny_mtp.base.transformer.h[0].attn.c_attn.weight)
+
+
+def test_two_token_batch_backpropagates_with_no_aux_targets(tiny_mtp):
+    ids = torch.tensor([[1, 2]])
+    mask = torch.ones_like(ids)
+    logits1, logits2 = tiny_mtp(ids, mask)
+    logits1.retain_grad()
+
+    assert torch.isfinite(logits1).all() and torch.isfinite(logits2).all()
+    assert shifted(logits1, ids, mask, 1)[1].tolist() == [2]
+    assert shifted(logits2, ids, mask, 2)[1].numel() == 0
+    loss = mtp_loss((logits1, logits2), ids, mask)
+    assert torch.isfinite(loss)
+    loss.backward()
+
+    check_grad(logits1)
+    check_grad(tiny_mtp.base.lm_head.weight)
+    check_grad(tiny_mtp.base.transformer.h[0].attn.c_attn.weight)
+    aux_grad = tiny_mtp.head2.weight.grad
+    if aux_grad is not None:
+        torch.testing.assert_close(aux_grad, torch.zeros_like(aux_grad), rtol=0, atol=0)
 
 
 def test_strict_state_dict_roundtrip(tiny_mtp, tmp_path):

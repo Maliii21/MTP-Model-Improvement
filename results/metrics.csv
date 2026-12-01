@@ -1,1 +1,6 @@
-
+metric,unit,better_direction,ntp_value,mtp_value,delta_mtp_minus_ntp,delta_unit,relative_delta_vs_ntp_pct,ntp_source,mtp_source
+validation_loss,nats/token,lower,3.700431005063151,3.751104602006331,+0.050673596943180,nats/token,1.369397156002783302860491580,results/evaluation_metrics.json#models.ntp.validation_loss,results/evaluation_metrics.json#models.mtp.validation_loss
+perplexity,dimensionless,lower,40.4647411104313,42.56807682306091,+2.10333571262961,dimensionless,5.197946792466680520136636077,results/evaluation_metrics.json#models.ntp.perplexity,results/evaluation_metrics.json#models.mtp.perplexity
+top1_accuracy,%,higher,35.45794476363680600,35.1105257363285300,-0.34741902730827600,pp,-0.9798058788352694162473679474,results/evaluation_metrics.json#models.ntp.top1_accuracy,results/evaluation_metrics.json#models.mtp.top1_accuracy
+training_time_seconds,s,lower,104.33335588099999,158.7342786129998,+54.40092273199981,s,52.14144821915643027426528285,results/base_ntp_metrics.json#training_time_seconds,results/standard_mtp_metrics.json#training_time_seconds
+peak_gpu_memory_gib,GiB,lower,1.933581829071045,2.729666233062744,+0.796084403991699,GiB,41.17148765171027662764834733,results/base_ntp_metrics.json#peak_gpu_memory_gib,results/standard_mtp_metrics.json#peak_gpu_memory_gib
