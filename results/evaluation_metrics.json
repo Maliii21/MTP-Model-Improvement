@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "dataset": {
+    "name": "Salesforce/wikitext",
+    "configuration": "wikitext-2-raw-v1",
+    "revision": null,
+    "split": "validation",
+    "sequence_length": 128,
+    "validation_blocks": 1931,
+    "blocks_sha256": "1ecbc24fcfb8b65874c2e784624d02b31898685adfc6794b224970c7ad91f318"
+  },
+  "tokenizer": {
+    "source": "/content/student3-evaluation-hofi58w3/checkpoints/base_ntp",
+    "vocabulary_size": 50257,
+    "sha256": "0299ccc93d1a39dd1b658f788bef1e8fc35c62a51233da800475843e7d94a8aa"
+  },
+  "evaluation": {
+    "batch_size": 4,
+    "precision": "float32",
+    "device": "cuda:0"
+  },
+  "environment": {
+    "python": "3.13.16",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.22.1",
+    "datasets": "4.8.5",
+    "cuda": "13.0",
+    "gpu": "Tesla T4"
+  },
+  "models": {
+    "ntp": {
+      "checkpoint": "/content/student3-evaluation-hofi58w3/checkpoints/base_ntp/model.safetensors",
+      "checkpoint_sha256": "479d564a0705177d90b01c03cd28f56676f87063a4a050bed3a5a39ae2517513",
+      "validation_loss": 3.700431005063151,
+      "perplexity": 40.4647411104313,
+      "top1_accuracy": 0.35457944763636806,
+      "evaluation_tokens": 245237
+    },
+    "mtp": {
+      "checkpoint": "/content/student3-evaluation-hofi58w3/checkpoints/standard_mtp/model.pt",
+      "checkpoint_sha256": "0b4f28530d9bdc1f41c81894775109795f6017536ed965aaf374e20174de53f8",
+      "validation_loss": 3.751104602006331,
+      "perplexity": 42.56807682306091,
+      "top1_accuracy": 0.3511052573632853,
+      "evaluation_tokens": 245237
+    }
+  }
+}
