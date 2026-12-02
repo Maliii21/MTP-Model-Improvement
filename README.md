@@ -24,15 +24,121 @@ Course project for *Selected Topics in Artificial Intelligence*. We implement an
 | Hardware | Google Colab, NVIDIA Tesla T4 |
 | Testing | Pytest |
 
-## Model Architecture
+## Model Architectures
 
-| Model | Heads | Loss |
+Both models use pretrained DistilGPT2 as their backbone,
+with six Transformer blocks, a hidden size of 768,
+12 attention heads per layer, and a vocabulary of 50,257 tokens.
+
+### 1. Next-Token Prediction (NTP)
+
+The baseline model uses a single pretrained language modeling
+head to predict the next token from the preceding context.
+
+```mermaid
+flowchart TD
+    A["Input Token IDs<br/>Batch × 128"]
+    B["Token + Position Embeddings"]
+    C["DistilGPT2 Backbone<br/>6 Transformer Blocks<br/>Hidden Size: 768"]
+    D["Pretrained LM Head<br/>768 → 50,257"]
+    E["Next-Token Prediction<br/>Target: x(t+1)"]
+    F["Cross-Entropy Loss<br/>L = L1"]
+
+    A --> B --> C --> D --> E --> F
+
+    classDef input fill:#475569,stroke:#94a3b8,color:#fff
+    classDef backbone fill:#1e40af,stroke:#60a5fa,color:#fff
+    classDef head fill:#166534,stroke:#4ade80,color:#fff
+    classDef loss fill:#92400e,stroke:#fbbf24,color:#fff
+
+    class A,B input
+    class C backbone
+    class D,E head
+    class F loss
+```
+
+**Total Parameters:** 81,912,576
+
+**Training Objective:**
+
+$$
+L_{NTP} = L_1
+$$
+
+### 2. Standard Multi-Token Prediction (MTP)
+
+The standard MTP model extends the same pretrained backbone
+with an additional prediction head.
+
+Head 1 predicts the next token, while Head 2 predicts
+the second future token from the same hidden representation.
+
+```mermaid
+flowchart TD
+    A["Input Token IDs<br/>Batch × 128"]
+    B["Token + Position Embeddings"]
+    C["Shared DistilGPT2 Backbone<br/>6 Transformer Blocks<br/>Hidden Size: 768"]
+
+    D1["Head 1: Pretrained LM Head<br/>768 → 50,257"]
+    D2["Head 2: New Linear Head<br/>768 → 50,257"]
+
+    E1["Next Token<br/>Target: x(t+1)"]
+    E2["Second Future Token<br/>Target: x(t+2)"]
+
+    F1["Cross-Entropy Loss L1<br/>Weight: 1.0"]
+    F2["Cross-Entropy Loss L2<br/>Weight: 0.5"]
+
+    G["Weighted Training Loss<br/>L = L1 + 0.5 L2"]
+
+    A --> B --> C
+    C --> D1
+    C --> D2
+    D1 --> E1 --> F1
+    D2 --> E2 --> F2
+    F1 --> G
+    F2 --> G
+
+    classDef input fill:#475569,stroke:#94a3b8,color:#fff
+    classDef backbone fill:#1e40af,stroke:#60a5fa,color:#fff
+    classDef primary fill:#166534,stroke:#4ade80,color:#fff
+    classDef auxiliary fill:#6b21a8,stroke:#c084fc,color:#fff
+    classDef loss fill:#92400e,stroke:#fbbf24,color:#fff
+
+    class A,B input
+    class C backbone
+    class D1,E1,F1 primary
+    class D2,E2,F2 auxiliary
+    class G loss
+```
+
+**Total Parameters:** Approximately 120.5 million
+
+**Training Objective:**
+
+$$
+L_{MTP} = L_1 + 0.5L_2
+$$
+
+During evaluation, only Head 1 is used to calculate
+next-token loss, perplexity, and top-1 accuracy,
+ensuring a consistent evaluation objective across models.
+
+### Architecture Comparison
+
+| Component | Base NTP | Standard MTP |
 |---|---|---|
-| Base NTP | 1 (offset +1), pretrained LM head | Cross-entropy |
-| Standard MTP | 2 (offsets +1 and +2) on a shared DistilGPT2 trunk. Head 1 is the pretrained LM head; head 2 is a new untied bias-free linear layer (+38.6M parameters) | `L = L1 + 0.5 · L2` |
-| Improved MTP (Phase 2) | Same as Standard MTP | `L = L1 + λ(t) · L2` |
+| Backbone | DistilGPT2 | DistilGPT2 |
+| Transformer Layers | 6 | 6 |
+| Hidden Size | 768 | 768 |
+| Attention Heads per Layer | 12 | 12 |
+| Vocabulary Size | 50,257 | 50,257 |
+| Prediction Heads | 1 | 2 |
+| Prediction Offsets | +1 | +1, +2 |
+| Parameters | 81.9M | 120.5M |
+| Training Objective | Single Cross-Entropy | Weighted Cross-Entropy |
+| Loss Weights | 1.0 | 1.0, 0.5 |
+| Evaluation Head | Head 1 | Head 1 |
 
-Improved MTP uses `λ(t) = 0.1 + 0.8 · t / (N − 1)` for `t = 0 … N−1` and `N = 500`, where `t` is the successful optimizer-update index and λ is constant within a gradient-accumulation window. This is a team design choice, **not a proven result**. See [`research/proposal.md`](research/proposal.md).
 
 ## Dataset
 
