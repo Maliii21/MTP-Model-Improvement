@@ -1,185 +1,590 @@
+
 \documentclass[conference]{IEEEtran}
-\IEEEoverridecommandlockouts
 
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{xcolor}
-\usepackage{textcomp}
 \usepackage{url}
 
-\newcommand{\pending}{\textbf{\textcolor{red}{Pending}}}
-\newcommand{\todo}[1]{\textbf{\textcolor{red}{[#1]}}}
+\graphicspath{{figures/}}
 
 \begin{document}
 
-\title{Multi-Token Prediction versus Next-Token Prediction on a Small Language Model, with a Scheduled Auxiliary Loss Proposal}
+\title{Scheduled Auxiliary Loss Weighting for Multi-Token Prediction on DistilGPT2: An Empirical Study}
 
 \author{
-\IEEEauthorblockN{ Maryam Ali, Menna Osama, Catherine Adel, and Aya Mahmoud}
-\IEEEauthorblockA{Alamein International University, Egypt\\ Course: Selected Topics in Artificial Intelligence\\
+\IEEEauthorblockN{Maryam Ali, Menna Osama, Catherine Adel, and Aya Mahmoud}
+\IEEEauthorblockA{Alamein International University, Egypt\\
+Course: Selected Topics in Artificial Intelligence (AIE417)\\
 Repository: github.com/Maliii21/MTP-Model-Improvement}
 }
 
 \maketitle
 
 \begin{abstract}
-Multi-token prediction (MTP) trains a language model to predict several future tokens from a shared trunk. We implement a two-head MTP model on a pretrained DistilGPT2 backbone and compare it with next-token prediction (NTP) on WikiText-2 under an identical 500-update budget. In one run per model, standard MTP (loss $L_1 + 0.5\,L_2$) reached a validation perplexity of 42.57 against 40.46 for NTP, at 52\% more training time and 41\% more peak GPU memory. We propose scheduled auxiliary loss weighting, $L = L_1 + \lambda(t)L_2$ with $\lambda$ rising linearly from 0.1 to 0.9, as a team hypothesis for narrowing this gap. The proposal has not been evaluated: Phase~2 results are \pending.
+Multi-token prediction (MTP) introduces auxiliary prediction objectives into autoregressive language model training. We investigate whether scheduled auxiliary loss weighting improves a two-head MTP model built on pretrained DistilGPT2. Five experimental configurations are evaluated on WikiText-2 using three random seeds and 500 successful optimizer updates per run. Increasing the auxiliary loss weight linearly from 0.1 to 0.9 reduces mean validation perplexity from 42.516 to 42.148 relative to standard MTP, a 0.865\% improvement that exceeds the pre-declared descriptive threshold. The proposed schedule also improves second-token prediction accuracy without increasing parameter count or peak training memory relative to standard MTP. However, a constant auxiliary weight of 0.1 achieves better next-token perplexity, and the NTP baseline remains the strongest next-token model overall. These findings demonstrate a trade-off between primary and auxiliary prediction quality under a limited fine-tuning budget. As an independent inference optimization, KV caching achieves up to 1.202$\times$ mean speedup with identical generated token sequences in all 45 paired comparisons.
 \end{abstract}
 
 \begin{IEEEkeywords}
-multi-token prediction, language modeling, loss weighting, auxiliary objectives, DistilGPT2
+multi-token prediction, next-token prediction, auxiliary loss weighting, language modeling, DistilGPT2, KV cache
 \end{IEEEkeywords}
 
 \section{Introduction}
-Language models are normally trained with a next-token prediction loss. Gloeckle et al.\ propose training with several output heads that predict the next $n$ tokens at once, and report gains on code generation that grow with model size \cite{gloeckle2024mtp}. Their experiments train models from scratch at 0.3B to 13B parameters. It is less clear what happens when a small, already pretrained model is fine-tuned with an added second head for a short budget.
 
-This project studies that smaller setting. Our contributions at this stage are:
+Autoregressive language models are conventionally trained using next-token prediction (NTP). Multi-token prediction (MTP) extends this objective by predicting multiple future tokens from shared representations. Gloeckle et al.\ report improvements in language modeling and code generation that become more pronounced at larger model scales \cite{gloeckle2024mtp}.
+
+However, the effectiveness of MTP in small pretrained models under short fine-tuning budgets remains an important practical question. Adding an auxiliary prediction head introduces both additional computational cost and a competing training objective.
+
+In Phase~1 of this project, we implemented NTP and two-head MTP models using DistilGPT2. Standard MTP produced higher validation perplexity and required more training resources than NTP.
+
+In Phase~2, we investigate whether changing the relative importance of the auxiliary objective during training can improve MTP performance.
+
+Our contributions are:
+
 \begin{enumerate}
-\item a tested two-head MTP implementation on DistilGPT2, with explicit target shifting, masking and weighted cross-entropy (Section~\ref{sec:method});
-\item a controlled NTP versus standard MTP comparison with a shared evaluator and a matched update budget (Section~\ref{sec:results});
-\item a proposal, with a pre-declared target metric and ablations, to schedule the auxiliary loss weight over training (Section~\ref{sec:proposal}).
+    \item A tested implementation of two-head MTP on a pretrained DistilGPT2 backbone.
+    \item A scheduled auxiliary loss weighting method evaluated against NTP and standard MTP across three random seeds.
+    \item Two focused ablation studies investigating schedule direction and auxiliary loss magnitude.
+    \item An independent KV-cache inference optimization benchmark with output correctness verification.
 \end{enumerate}
-The scheduled weighting is a design choice of the team and is \emph{not} a result. Its evaluation is planned for Phase~2.
 
 \section{Related Work}
-\textbf{Multi-token prediction.} Gloeckle et al.\ use $n$ independent heads on a shared trunk, with the loss written as a sum of per-head cross-entropies \cite{gloeckle2024mtp}. They compare models of equal parameter count and find that multi-token models are worse than the baseline at small sizes and better at scale. Fine-tuning an existing Llama~2 model with a 4-token loss did not give significant improvements. They name loss balancing as a possible way to choose $n$.
 
-\textbf{Adaptive loss weighting.} Kendall et al.\ weight each task by a learned homoscedastic uncertainty and show that performance is sensitive to relative task weights \cite{kendall2018uncertainty}. GradNorm adapts weights so that task gradient norms, measured on a shared layer, follow a target set by relative training rates, with one hyperparameter \cite{chen2018gradnorm}. Both are closed-loop and were evaluated on vision tasks.
+\subsection{Multi-Token Prediction}
 
-\textbf{Position of this work.} Our proposal is open-loop: the weight depends only on the update index, with no extra backward pass. None of the cited works tests such a schedule on a language-model auxiliary head, so they motivate the question but do not show that the schedule works.
+Gloeckle et al.\ introduce multiple prediction heads that predict future tokens from a shared model representation \cite{gloeckle2024mtp}. Their experiments indicate that the benefits of MTP depend on model scale and training conditions.
 
-\section{Method}\label{sec:method}
-\subsection{Model}
-A GPT-2-style trunk (DistilGPT2 \cite{distilgpt2card,radford2019gpt2}, six layers, hidden size 768, vocabulary 50{,}257) produces hidden states $h_t$. Head~1 is the pretrained language-modeling head. Head~2 is a new bias-free linear layer of size $768\times 50{,}257$, initialized from a normal distribution with the backbone's initializer scale. Head~2 is not tied to the embeddings, so it adds 38.6M parameters (81.9M for NTP versus 120.5M for MTP).
+Unlike their parameter-matched experiments, our implementation adds a separate vocabulary projection to a small pretrained backbone. Therefore, our study focuses on the behavior of auxiliary supervision during short fine-tuning rather than reproducing large-scale pretraining results.
 
-\subsection{Head offsets}
-For a batch of token ids $x_{b,1:T}$, head $k\in\{1,2\}$ at position $t$ predicts the token at position $t+k$. In code, the logits of head $k$ with the last $k$ positions removed are aligned with the ids with the first $k$ positions removed. If $k\ge T$, no valid pair exists.
+\subsection{Auxiliary Loss Weighting}
 
-\subsection{Masking}
-A pair $(t,t+k)$ is valid only if both the input position and the target position are unmasked. Let $\mathcal{V}_k$ be the set of valid pairs for head $k$. Pairs outside $\mathcal{V}_k$ contribute nothing. If $\mathcal{V}_k$ is empty, the head loss is a differentiable zero, and non-finite logits raise an error.
+Kendall et al.\ investigate task weighting through learned uncertainty \cite{kendall2018uncertainty}. GradNorm adjusts task weights according to gradient magnitudes and relative training rates \cite{chen2018gradnorm}.
 
-\subsection{Weighted cross-entropy}
-For nonempty $\mathcal{V}_k$, the loss of head $k$ is the mean cross-entropy over its valid pairs,
+These approaches motivate the importance of balancing competing objectives. Our method differs by using a predetermined, open-loop schedule that requires neither learned weighting parameters nor additional gradient computations.
+
+The cited studies motivate our hypothesis but do not establish the effectiveness of the proposed schedule.
+
+\section{Method}
+
+\subsection{Model Architecture}
+
+All configurations use the pretrained DistilGPT2 backbone \cite{distilgpt2card,radford2019gpt2}, consisting of six Transformer layers, hidden dimension 768, and vocabulary size 50,257.
+
+The NTP baseline retains the original language modeling head.
+
+The MTP architecture introduces a second, independently initialized, bias-free linear projection:
+
 \begin{equation}
-L_k = \frac{1}{|\mathcal{V}_k|}\sum_{(b,t)\in\mathcal{V}_k} -\log p^{(k)}_{b,t}\!\left(x_{b,t+k}\right),
+    z_t^{(1)} = W_1h_t,
+    \qquad
+    z_t^{(2)} = W_2h_t,
 \end{equation}
-and the training loss is
+
+where $h_t$ denotes the shared hidden representation at position $t$.
+
+Head~1 predicts token $x_{t+1}$, while head~2 predicts token $x_{t+2}$.
+
+The additional projection contains 38,597,376 parameters, increasing the total parameter count from 81,912,576 to 120,509,952.
+
+\subsection{Training Objective}
+
+For prediction head $k\in\{1,2\}$, logits at position $t$ are aligned with target tokens at position $t+k$.
+
+Let $\mathcal{V}_k$ denote the set of valid input-target pairs after applying sequence boundaries and attention masks.
+
+The cross-entropy loss is
+
 \begin{equation}
-L = w_1 L_1 + w_2 L_2 .
+L_k =
+-\frac{1}{|\mathcal{V}_k|}
+\sum_{(b,t)\in\mathcal{V}_k}
+\log p_{b,t}^{(k)}(x_{b,t+k}).
 \end{equation}
-Standard MTP uses $w_1=1$ and $w_2=0.5$, a team choice rather than a value taken from \cite{gloeckle2024mtp}. Gradients are accumulated over four micro-batches before each optimizer update.
 
-\subsection{Evaluation}
-All models are scored with next-token metrics only: NTP logits, or head~1 for MTP. Perplexity is $\exp$ of the mean next-token loss over valid targets, and top-1 accuracy is the fraction of valid targets predicted correctly.
+An empty valid set produces a differentiable zero loss.
 
-\section{Experimental Setup}\label{sec:setup}
-\textbf{Data.} WikiText-2 (\texttt{wikitext-2-raw-v1}) \cite{merity2017wikitext} with its official splits: 36{,}718 / 3{,}760 / 4{,}358 raw rows for train / validation / test. Text is tokenized with the DistilGPT2 tokenizer and cut into non-overlapping 128-token blocks without padding, giving 18{,}686 / 1{,}931 / 2{,}213 blocks. Validation scoring covers 245{,}237 target tokens.
+The NTP baseline minimizes $L_1$, while standard MTP minimizes
 
-\textbf{Training.} Table~\ref{tab:config} lists the shared configuration. NTP and MTP start from the same pretrained checkpoint and use the same splits, tokenizer, evaluator and budget of 500 successful optimizer updates (2{,}004 micro-steps and 1{,}026{,}048 input tokens each, including one skipped FP16 update per run).
-
-\begin{table}[t]
-\caption{Shared training configuration}\label{tab:config}
-\centering
-\footnotesize
-\begin{tabular}{@{}p{1.25in}p{2.15in}@{}}
-\toprule
-Parameter & Value \\
-\midrule
-Backbone & \texttt{distilbert/distilgpt2} \\
-Sequence length & 128 tokens \\
-Batch (micro / accum. / effective) & 4 / 4 / 16 \\
-Optimizer & AdamW \cite{loshchilov2019adamw}, lr $5\times10^{-5}$, weight decay 0.01 \\
-Updates & 500 successful, FP16 \\
-Seed & 42 \\
-Hardware & NVIDIA Tesla T4 (Google Colab) \\
-Software & Python 3.13, PyTorch 2.14.1, Transformers 5.22.1, Datasets 4.8.5 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{Evaluation.} One shared evaluator scores both checkpoints in FP32 on the same validation blocks, after checking tokenizer equivalence. Training time is wall-clock time of the training loop. Peak memory is PyTorch peak allocated memory since a post-setup reset. Both are taken from the original training summaries.
-
-\textbf{Verification.} The repository's 91 tests cover target shifting, masking edge cases, per-head loss values, gradient flow through the backbone and both heads, evaluation and comparison, and all passed on Windows with Python 3.13.1 and PyTorch 2.14.1+cpu. The comparison CSV was regenerated from the recorded metrics and its SHA-256 matched the original byte for byte. Both comparison figures were regenerated; this does not establish retraining reproducibility.
-
-\section{Results}\label{sec:results}
-Table~\ref{tab:main} gives the Phase~1 comparison on the validation split. There is one run per model, so the differences are descriptive and carry no significance estimate.
-
-\begin{table}[t]
-\caption{Validation results, seed 42 (one run per model)}\label{tab:main}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-Metric & NTP & Std.\ MTP & Improved \\
-\midrule
-Val. loss (nats/token) & 3.7004 & 3.7511 & \pending \\
-Perplexity & 40.46 & 42.57 & \pending \\
-Top-1 accuracy (\%) & 35.46 & 35.11 & \pending \\
-Training time (s) & 104.3 & 158.7 & \pending \\
-Peak memory (GiB) & 1.93 & 2.73 & \pending \\
-Parameters (M) & 81.9 & 120.5 & 120.5 \\
-Test-split metrics & \pending & \pending & \pending \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Standard MTP had 5.2\% higher perplexity (+2.10), 0.35 percentage points lower top-1 accuracy, 52\% longer training time (+54.4 s) and 41\% higher peak allocated memory (+0.80~GiB). The extra cost is expected from the second vocabulary projection and the second loss. In this setting, standard MTP did not improve next-token quality over NTP. This is consistent with the small-scale and fine-tuning cautions in \cite{gloeckle2024mtp} but does not prove their explanation.
-
-Table~\ref{tab:phase2} lists the Phase~2 runs. No values are reported because the runs have not been performed.
-
-\begin{table}[t]
-\caption{Phase~2 runs (no results yet)}\label{tab:phase2}
-\centering
-\footnotesize
-\begin{tabular}{@{}llc@{}}
-\toprule
-Run & Head-2 weight & Val.\ PPL \\
-\midrule
-Improved MTP & $0.1\rightarrow0.9$ & \pending \\
-Ablation: reverse & $0.9\rightarrow0.1$ & \pending \\
-Ablation: constant & $0.1$ & \pending \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Improvement Proposal}\label{sec:proposal}
-\textbf{Scheduled auxiliary weighting.} We replace the fixed weight with
 \begin{equation}
-L = L_1 + \lambda(t)\,L_2,\quad \lambda(t)=0.1+0.8\,\frac{t}{N-1},
+    L_{\mathrm{standard}}=L_1+0.5L_2.
 \end{equation}
-for $t=0,\dots,N-1$ and $N=500$ (Fig.~\ref{fig:schedule}). Here $t$ is the index of the successful optimizer update, so a skipped FP16 update does not advance the schedule, and $\lambda$ stays constant within a gradient-accumulation window. The mean of $\lambda(t)$ is exactly 0.5, equal to the standard weight, so the schedule changes the timing and not the average auxiliary weight. Architecture, parameter count and per-step compute are those of standard MTP.
 
-\begin{figure}[!t]
+The fixed auxiliary weight of 0.5 is a project design choice.
+
+\subsection{Scheduled Auxiliary Loss Weighting}
+
+The proposed improvement replaces the fixed auxiliary weight with a linearly increasing schedule:
+
+\begin{equation}
+    L_{\mathrm{improved}}=L_1+\lambda(u)L_2,
+\end{equation}
+
+\begin{equation}
+    \lambda(u)=0.1+0.8\frac{u}{N-1},
+\end{equation}
+
+where $u\in\{0,\ldots,N-1\}$ is the successful optimizer update index and $N=500$.
+
+The auxiliary weight remains constant within each gradient accumulation window. Skipped mixed-precision optimizer updates do not advance the schedule.
+
+The mean scheduled weight is exactly 0.5, matching standard MTP over successful update indices.
+
+The motivation is that the randomly initialized auxiliary head may introduce competing gradients early in fine-tuning. Lower initial auxiliary supervision may reduce this interference, while increasing the weight later may improve second-token prediction.
+
+This mechanism is a hypothesis rather than a directly measured causal explanation.
+
+\begin{figure}[t]
     \centering
-    \includegraphics[width=\columnwidth]{schedule.png}
-    \caption{Auxiliary weight schedules compared in Phase 2.
-    Design illustration, not an experimental result.}
+    \includegraphics[width=\columnwidth]{schedule.pdf}
+    \caption{Auxiliary loss weighting schedules. The increasing and decreasing schedules have the same mean weight as standard MTP.}
     \label{fig:schedule}
 \end{figure}
 
-\textbf{Hypothesis.} Prioritizing next-token learning early and increasing auxiliary supervision later lowers head-1 validation perplexity relative to the fixed 0.5 weight. The rationale is that the new head starts untrained while head~1 is pretrained, so a small early weight may protect the backbone. Per-head training losses were not logged in Phase~1, so this mechanism is untested. The idea is related to loss-weight adaptation \cite{kendall2018uncertainty,chen2018gradnorm}, which also varies weights over training, but our schedule is open-loop and fixed in advance.
+\subsection{Pre-Declared Success Criterion}
 
-\textbf{Pre-declared target.} The target metric is head-1 validation perplexity. The hypothesis counts as supported only if the mean perplexity of the improved model is below that of standard MTP by more than the seed-to-seed spread of standard MTP. The definition of spread must be agreed before experiments; single-seed results are indicative only.
+The primary target is head-1 validation perplexity.
 
-\textbf{Phase~2 protocol.} We compare NTP, standard MTP and improved MTP with the same starting checkpoint, splits, tokenizer, evaluator and budget. Two focused ablations are added: a reverse schedule (0.9 to 0.1, same mean weight) and a constant weight of 0.1 (alongside the standard 0.5). We report validation and test metrics, training time, peak memory, parameter counts and head-2 validation and test loss, perplexity and accuracy as additional MTP-specific metrics, with three seeds if feasible. Negative results will be reported.
+Let $\overline{P}_{s}$ and $\overline{P}_{i}$ denote mean validation perplexity for standard and improved MTP, respectively.
 
-\section{Limitations}
+The pre-declared criterion is
+
+\begin{equation}
+    \overline{P}_{s}-\overline{P}_{i}>s_s,
+\end{equation}
+
+where $s_s$ is the sample standard deviation of standard MTP validation perplexity across seeds.
+
+This is a descriptive experimental criterion, not a statistical significance test.
+
+\section{Experimental Setup}
+
+\subsection{Dataset and Preprocessing}
+
+We use the official train, validation, and test splits of WikiText-2, configuration \texttt{wikitext-2-raw-v1} \cite{merity2017wikitext}.
+
+Each split is tokenized independently using the DistilGPT2 tokenizer and divided into non-overlapping blocks of 128 tokens without padding.
+
+\begin{table}[t]
+\caption{Dataset split statistics}
+\label{tab:data}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+Split & Raw rows & Token blocks \\
+\midrule
+Train & 36,718 & 18,686 \\
+Validation & 3,760 & 1,931 \\
+Test & 4,358 & 2,213 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Phase~2 pins the pretrained model and dataset revisions. Exact revision identifiers, tokenizer fingerprints, processed dataset fingerprints, and checkpoint hashes are recorded in the repository's provenance files.
+
+\subsection{Training Configuration}
+
+All Phase~2 configurations start from the same pretrained backbone snapshot. Within each seed, MTP variants use the same initial auxiliary head and training data order.
+
+\begin{table}[t]
+\caption{Shared Phase~2 training configuration}
+\label{tab:config}
+\centering
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameter & Value \\
+\midrule
+Backbone & DistilGPT2 \\
+Sequence length & 128 \\
+Micro-batch size & 4 \\
+Gradient accumulation & 4 \\
+Effective batch size & 16 \\
+Optimizer & AdamW \cite{loshchilov2019adamw} \\
+Learning rate & $5\times10^{-5}$ \\
+Weight decay & 0.01 \\
+Successful updates & 500 \\
+Training precision & FP16 mixed precision \\
+Evaluation precision & FP32 \\
+Evaluation batch size & 4 \\
+Random seeds & 42, 43, 44 \\
+GPU & NVIDIA Tesla T4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Experiments use Python 3.13.18, PyTorch 2.14.1 with CUDA 13.0, Transformers 5.22.1, and Datasets 4.8.5 \cite{paszke2019pytorch,wolf2020transformers}.
+
+Five pilot runs of 20 successful updates were performed before the final experiments to verify training, checkpoint loading, scheduling, and evaluation.
+
+\subsection{Experimental Configurations}
+
+\begin{table}[t]
+\caption{Experimental arms}
+\label{tab:arms}
+\centering
+\footnotesize
+\begin{tabular}{lcc}
+\toprule
+Model & Auxiliary weight & Mean weight \\
+\midrule
+Base NTP & None & -- \\
+Standard MTP & 0.5 & 0.5 \\
+Improved MTP & $0.1\rightarrow0.9$ & 0.5 \\
+Reverse MTP & $0.9\rightarrow0.1$ & 0.5 \\
+Constant Low MTP & 0.1 & 0.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each configuration is trained independently with three seeds, producing 15 final training runs.
+
+All runs use 500 successful optimizer updates. NTP, standard MTP, improved MTP, and constant low MTP process 1,026,048 input tokens per run, including one skipped FP16 update.
+
+Reverse MTP processes 1,028,096 tokens because of two skipped updates per run. Thus, successful updates are matched, but the reverse schedule processes approximately 0.2\% more input tokens.
+
+\subsection{Evaluation Metrics}
+
+A shared FP32 evaluator computes token-weighted cross-entropy, perplexity, and top-1 accuracy on the complete validation and test splits.
+
+Perplexity is defined as
+
+\begin{equation}
+    \mathrm{PPL}=\exp(\overline{L}),
+\end{equation}
+
+where $\overline{L}$ is mean cross-entropy over valid target tokens.
+
+Head-1 evaluation covers 245,237 validation targets and 281,051 test targets. Head-2 evaluation covers 243,306 validation targets and 278,838 test targets.
+
+Training efficiency is measured using wall-clock training-loop time, peak allocated GPU memory, and parameter count.
+
+Final results are reported as mean and sample standard deviation across three seeds.
+
+\section{Results}
+
+\subsection{Phase~1 Baseline Comparison}
+
+The original single-seed Phase~1 comparison produced validation perplexities of 40.46 for NTP and 42.57 for standard MTP.
+
+Standard MTP required 158.73 seconds of training compared with 104.33 seconds for NTP, while peak allocated GPU memory increased from 1.93 to 2.73 GiB.
+
+These preliminary results motivated the scheduled weighting hypothesis. Because the original model and dataset revisions were not pinned, both baselines were trained again under the controlled Phase~2 protocol.
+
+\subsection{Phase~2 Next-Token Performance}
+
+\begin{table*}[t]
+\caption{Phase~2 head-1 performance across three seeds (mean $\pm$ sample SD). Accuracy is reported in percent. Lower loss and perplexity are better.}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Val. loss & Val. PPL & Val. accuracy & Test loss & Test PPL & Test accuracy \\
+\midrule
+Base NTP
+& $3.6986\pm0.0021$
+& $\mathbf{40.391\pm0.084}$
+& $35.462\pm0.010$
+& $3.6890\pm0.0030$
+& $\mathbf{40.007\pm0.119}$
+& $35.555\pm0.048$ \\
+Standard MTP
+& $3.7499\pm0.0011$
+& $42.516\pm0.048$
+& $35.124\pm0.027$
+& $3.7402\pm0.0011$
+& $42.105\pm0.046$
+& $35.200\pm0.024$ \\
+Improved MTP
+& $3.7412\pm0.0006$
+& $42.148\pm0.026$
+& $35.168\pm0.037$
+& $3.7310\pm0.0004$
+& $41.722\pm0.015$
+& $35.253\pm0.034$ \\
+Reverse MTP
+& $3.7465\pm0.0022$
+& $42.374\pm0.093$
+& $35.106\pm0.021$
+& $3.7371\pm0.0015$
+& $41.977\pm0.064$
+& $35.177\pm0.023$ \\
+Constant Low MTP
+& $3.7118\pm0.0014$
+& $40.927\pm0.058$
+& $35.356\pm0.026$
+& $3.7025\pm0.0022$
+& $40.549\pm0.088$
+& $35.446\pm0.029$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:main} presents the final validation and test results.
+
+Improved MTP reduces mean validation perplexity from 42.515941 to 42.148134, an absolute reduction of 0.367807 and a relative reduction of 0.865\%.
+
+The improvement exceeds the pre-declared threshold of 0.047695, corresponding to one sample standard deviation of standard MTP.
+
+Test perplexity also decreases by approximately 0.909\%.
+
+\begin{table}[t]
+\caption{Validation perplexity by random seed}
+\label{tab:seeds}
+\centering
+\footnotesize
+\begin{tabular}{rrrr}
+\toprule
+Seed & Standard & Improved & Reduction (\%) \\
+\midrule
+42 & 42.5681 & 42.1515 & 0.979 \\
+43 & 42.4745 & 42.1209 & 0.833 \\
+44 & 42.5052 & 42.1720 & 0.784 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:seeds}, the proposed schedule improves validation perplexity relative to standard MTP for all three seeds.
+
+However, NTP remains the strongest overall next-token model, and constant low MTP achieves the best next-token perplexity among MTP variants.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{phase2_perplexity.pdf}
+    \caption{Validation and test perplexity across the five experimental configurations. Error bars represent sample standard deviations.}
+    \label{fig:ppl}
+\end{figure}
+
+\subsection{Auxiliary Prediction Performance}
+
+\begin{table*}[t]
+\caption{Head-2 evaluation results (mean $\pm$ sample SD)}
+\label{tab:aux}
+\centering
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Model & Validation loss & Test loss & Validation accuracy (\%) & Test accuracy (\%) \\
+\midrule
+Standard MTP
+& $7.1269\pm0.0047$
+& $7.1546\pm0.0045$
+& $11.852\pm0.156$
+& $11.736\pm0.200$ \\
+Improved MTP
+& $\mathbf{6.9987\pm0.0056}$
+& $\mathbf{7.0253\pm0.0051}$
+& $\mathbf{12.814\pm0.178}$
+& $\mathbf{12.688\pm0.167}$ \\
+Reverse MTP
+& $7.3446\pm0.0053$
+& $7.3737\pm0.0063$
+& $10.669\pm0.201$
+& $10.495\pm0.211$ \\
+Constant Low MTP
+& $7.3090\pm0.0106$
+& $7.3403\pm0.0118$
+& $9.974\pm0.245$
+& $9.840\pm0.226$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Improved MTP achieves the strongest auxiliary prediction performance among all MTP configurations.
+
+Relative to standard MTP, head-2 accuracy increases by approximately 0.962 percentage points on validation and 0.952 percentage points on test.
+
+The constant low weight produces better head-1 perplexity but substantially weaker head-2 accuracy. This reveals a trade-off between next-token performance and auxiliary supervision.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{phase2_auxiliary_accuracy.pdf}
+    \caption{Second-token prediction accuracy on validation and test splits.}
+    \label{fig:aux}
+\end{figure}
+
+\subsection{Training Efficiency}
+
+\begin{table}[t]
+\caption{Training cost across three seeds}
+\label{tab:cost}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+Model & Time (s) & Memory (GiB) & Params (M) \\
+\midrule
+NTP & $106.61\pm0.52$ & 1.934 & 81.91 \\
+Standard & $165.75\pm0.28$ & 2.730 & 120.51 \\
+Improved & $165.14\pm0.10$ & 2.730 & 120.51 \\
+Reverse & $165.57\pm0.11$ & 2.725 & 120.51 \\
+Constant Low & $164.75\pm1.01$ & 2.730 & 120.51 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Peak allocated memory is constant across seeds within each configuration at the recorded precision.
+
+The proposed schedule introduces no additional parameters or peak allocated memory relative to standard MTP. Training times are also similar.
+
+Compared with NTP, standard MTP requires approximately 55\% more training time, 41\% more peak allocated memory, and 47\% more parameters.
+
+The additional vocabulary projection and auxiliary loss contribute to this overhead.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{phase2_training_cost.pdf}
+    \caption{Training time and peak allocated GPU memory across experimental configurations.}
+    \label{fig:cost}
+\end{figure}
+
+\section{Ablation Studies}
+
+\subsection{Ablation 1: Schedule Direction}
+
+The reverse schedule decreases the auxiliary weight from 0.9 to 0.1 while preserving the same mean weight of 0.5.
+
+Reverse MTP achieves validation perplexity of 42.374, compared with 42.148 for the increasing schedule.
+
+The increasing schedule also achieves higher auxiliary prediction accuracy.
+
+Because both schedules have identical architectures and mean auxiliary weights, these results suggest that the timing of auxiliary supervision matters under the evaluated conditions.
+
+However, the reverse configuration experiences one additional skipped optimizer update per run, so its total processed input-token count is slightly higher.
+
+\subsection{Ablation 2: Constant Low Auxiliary Weight}
+
+Constant low MTP maintains $\lambda=0.1$ throughout training.
+
+Its validation perplexity of 40.927 is lower than the proposed increasing schedule's 42.148. Its test perplexity is also lower.
+
+Consequently, the increasing schedule does not establish an advantage over a small constant auxiliary weight for the primary next-token metric.
+
+However, constant low MTP achieves only 9.974\% validation head-2 accuracy, compared with 12.814\% for improved MTP.
+
+Unlike the reverse ablation, this configuration changes the mean auxiliary weight as well as its temporal behavior.
+
+The results indicate that reducing auxiliary supervision can benefit head-1 performance, while increasing supervision later provides stronger auxiliary prediction.
+
+\section{Discussion and Limitations}
+
+\subsection{Interpretation}
+
+The proposed increasing schedule satisfies the pre-declared improvement criterion relative to standard MTP.
+
+Nevertheless, this result must be distinguished from outperforming NTP or all alternative MTP configurations.
+
+The NTP baseline remains preferable when the sole objective is next-token perplexity under the tested training budget.
+
+Among MTP configurations, the increasing schedule provides the strongest auxiliary prediction performance, while the constant low weight provides the strongest primary prediction performance.
+
+These observations are consistent with a competition between training objectives. However, gradient interference was not directly measured, so the proposed explanation remains hypothetical.
+
+\subsection{Limitations}
+
+Several limitations constrain the conclusions:
+
 \begin{itemize}
-\item \textbf{Single run.} Phase~1 has one seed per model, so there is no variance estimate or significance test.
-\item \textbf{Not parameter-matched.} MTP has 38.6M more parameters than NTP, unlike the equal-parameter comparisons in \cite{gloeckle2024mtp}. Head~2 is a separate linear projection rather than a transformer layer with a shared unembedding.
-\item \textbf{Scale and budget.} An 82M-parameter model fine-tuned for 500 updates on WikiText-2 is far from the regime where \cite{gloeckle2024mtp} report gains.
-\item \textbf{Metric.} Perplexity on head~1 is not the generative metric on which MTP gains are usually reported.
-\item \textbf{Provenance.} The original dataset revision was not pinned, and the original pretrained snapshot was not recorded. The supplied later draft reports a corrected MTP training commit and a verification rerun with identical validation metrics and 165.6 s training time; the supporting provenance records still require confirmation. The shared validation blocks are identified by a SHA-256 fingerprint.
-\item \textbf{Cost measurement.} Time and memory come from one run each on a shared cloud GPU, and GPU load was not recorded.
-\item \textbf{Proposal untested.} The schedule is a team design choice. The cited works do not show it works.
+    \item Only one pretrained backbone, one dataset, and a short fine-tuning budget were investigated.
+    \item NTP and MTP are not parameter-matched because MTP introduces a separate vocabulary projection.
+    \item Three random seeds provide descriptive variation estimates but do not establish broad statistical significance.
+    \item Mixed-precision skipped updates produce a small input-token budget difference for reverse MTP.
+    \item Training time is measured on a cloud GPU and may be affected by runtime variability.
+    \item Head-1 and head-2 prediction metrics do not directly establish improvements in free-form generation quality or MTP decoding speed.
 \end{itemize}
 
-\section{Conclusion}
-Standard two-head MTP did not improve next-token validation quality in the recorded single-seed comparison and required more time, memory and parameters. Scheduled auxiliary weighting remains an untested proposal for Phase~2.
+The original Phase~1 runs also lacked pinned model and dataset revisions. Phase~2 addresses this limitation through pinned revisions and recorded run provenance.
 
+\subsection{Reproducibility and Verification}
+
+The repository includes model implementations, training configurations, evaluation scripts, tests, raw experimental records, and generated figures.
+
+The Phase~2 experimental implementation passed 218 automated tests before the final experiments. These tests cover model behavior, loss calculations, scheduling, training utilities, and evaluation.
+
+Pretrained model components and supporting functionality are reused from PyTorch and Hugging Face Transformers. The project-specific MTP head, training objectives, weighting schedules, experimental pipeline, and analysis were developed with AI-assisted development.
+
+\section{Bonus: KV Cache Inference Optimization}
+
+\subsection{Method}
+
+As an independent alternative to MTP-based optimization, we implement key-value caching for autoregressive inference.
+
+Transformer attention uses key and value representations derived from previously processed tokens \cite{vaswani2017attention}.
+
+Without caching, the complete growing sequence is processed at every decoding step. KV caching stores previous attention states and processes only the newest token after the initial prompt prefill \cite{huggingfacekvcache}.
+
+The attention computation per decoding step changes from quadratic in sequence length for full-prefix recomputation to linear for single-token cached decoding.
+
+Our implementation uses two explicit greedy generation loops and reuses the underlying Transformers cache functionality.
+
+\subsection{Benchmark Protocol}
+
+Both methods use the same Phase~2 NTP seed-42 final checkpoint, NVIDIA Tesla T4 GPU, FP32 precision, and batch size one.
+
+Five prompts are evaluated at generation lengths of 32, 64, and 128 tokens, with two warm-up runs and three measured repetitions per method and setting.
+
+This produces 45 paired measurements. Generation uses greedy decoding with fixed output lengths and no early EOS stopping.
+
+Latency is measured using synchronized CUDA execution. Throughput is generated tokens divided by latency, and speedup is computed separately for each paired comparison.
+
+\begin{table*}[t]
+\caption{KV-cache inference benchmark. Latency, throughput, and peak allocated memory are means over 15 paired measurements per generation length. Speedup is mean $\pm$ sample SD.}
+\label{tab:bonus}
+\centering
+\footnotesize
+\begin{tabular}{rcccccccc}
+\toprule
+& \multicolumn{2}{c}{Latency (s)}
+& \multicolumn{2}{c}{Throughput (tokens/s)}
+& \multicolumn{2}{c}{Memory (GiB)}
+& & \\
+\cmidrule(lr){2-3}
+\cmidrule(lr){4-5}
+\cmidrule(lr){6-7}
+Tokens & Uncached & Cached & Uncached & Cached & Uncached & Cached & Speedup & Exact matches \\
+\midrule
+32 & 0.1673 & 0.1552 & 191.46 & 206.62 & 0.3283 & 0.3162 & $1.080\pm0.060$ & 15/15 \\
+64 & 0.3814 & 0.3275 & 170.12 & 197.38 & 0.3412 & 0.3172 & $1.166\pm0.097$ & 15/15 \\
+128 & 0.8221 & 0.6875 & 156.71 & 188.47 & 0.3656 & 0.3196 & $1.202\pm0.078$ & 15/15 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Results and Trade-offs}
+
+Table~\ref{tab:bonus} shows that mean speedup increases with generation length.
+
+At 128 generated tokens, caching reduces mean latency by 16.38\% and increases mean throughput from 156.71 to 188.47 tokens per second.
+
+All 45 paired comparisons produce identical generated token sequences.
+
+Although caching introduces persistent attention-state storage, measured peak allocated GPU memory decreases in this implementation. Avoiding repeated full-prefix computation and full-sequence vocabulary logits may contribute to this result.
+
+This memory reduction is not guaranteed for other model sizes, batch sizes, or context lengths.
+
+The comparison is against an explicitly uncached baseline, not an inference engine that already uses caching. Exact output agreement establishes correctness for the tested prompts but does not constitute an independent linguistic quality evaluation.
+
+Four automated correctness tests passed, and an interactive Colab demonstration successfully reproduced identical outputs with a measured speedup of 1.2034$\times$ for one 128-token generation comparison.
+
+The implementation, benchmark results, and working demonstration are included in the repository.
+
+\section{Conclusion}
+
+This study evaluates scheduled auxiliary loss weighting for two-head MTP on a small pretrained language model.
+
+Increasing the auxiliary weight from 0.1 to 0.9 improves validation perplexity by 0.865\% relative to standard MTP and satisfies the pre-declared descriptive success criterion.
+
+The proposed schedule also achieves the strongest auxiliary prediction accuracy without additional parameter or peak memory overhead relative to standard MTP.
+
+However, constant low MTP achieves better next-token perplexity, and NTP remains the strongest next-token baseline overall.
+
+These findings highlight the importance of evaluating both primary and auxiliary objectives rather than interpreting improvement against a single baseline as universal superiority.
+
+Separately, KV caching demonstrates an inference speedup of up to 1.202$\times$ in mean paired measurements while preserving identical generated token sequences under the evaluated conditions.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
