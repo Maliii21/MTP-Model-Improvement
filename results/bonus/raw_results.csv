@@ -1,0 +1,208 @@
+prompt_id,prompt,prompt_tokens,generated_tokens,repetition,baseline_latency_seconds,cached_latency_seconds,baseline_throughput,cached_throughput,baseline_peak_memory_gib,cached_peak_memory_gib,speedup,exact_match,token_agreement,baseline_generated_text,cached_generated_text
+1,Artificial intelligence is transforming the way,7,32,1,0.1667143480000277,0.14656680999996752,191.94508681397164,218.33046649515734,0.32859039306640625,0.31685733795166016,1.137463167821314,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the"," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the"
+1,Artificial intelligence is transforming the way,7,32,2,0.1623741109999628,0.15352818299993487,197.0757518112437,208.43078693905716,0.32859039306640625,0.31685733795166016,1.0576176166953768,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the"," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the"
+1,Artificial intelligence is transforming the way,7,32,3,0.17323608799995327,0.14597570099999757,184.71901766800826,219.21456640239413,0.32859039306640625,0.31685733795166016,1.1867460598798985,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the"," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the"
+1,Artificial intelligence is transforming the way,7,64,1,0.43721939299996393,0.37878127700003006,146.37960032117167,168.96294480784204,0.3412303924560547,0.3172483444213867,1.1542793151307984,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = ="," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = ="
+1,Artificial intelligence is transforming the way,7,64,2,0.44918185699998503,0.3894153769999775,142.4812667801098,164.3489286248799,0.3412303924560547,0.3172483444213867,1.1534774524325242,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = ="," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = ="
+1,Artificial intelligence is transforming the way,7,64,3,0.4222748650000767,0.3647216389999812,151.56005082137287,175.4762897410737,0.3412303924560547,0.3172483444213867,1.1578004150175978,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = ="," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = ="
+1,Artificial intelligence is transforming the way,7,128,1,0.7984022489999916,0.6609503739999809,160.3201896792269,193.660530404668,0.36560487747192383,0.3196291923522949,1.207960961075142,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+1,Artificial intelligence is transforming the way,7,128,2,0.8095889060000445,0.6497305950000509,158.1049333203103,197.00472932168134,0.36560487747192383,0.3196291923522949,1.246037838190429,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+1,Artificial intelligence is transforming the way,7,128,3,0.7638915229999839,0.6155876849999231,167.56305855746837,207.9313851121242,0.36560487747192383,0.3196291923522949,1.2409142379124742,True,1.0," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," we think about the world . 
+ = = = = = = = = 
+ Artificial intelligence is a new field of research that has been developed in the field of artificial intelligence . The field of artificial intelligence has been described as "" the field of artificial intelligence "" . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+2,The history of science demonstrates that,6,32,1,0.17145958300000075,0.17261853599995902,186.63290461869292,185.37985978520635,0.3282127380371094,0.31609058380126953,0.9932860454803153,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The"," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The"
+2,The history of science demonstrates that,6,32,2,0.16462291499999537,0.15341675000001942,194.38363122169778,208.58217893415124,0.3282127380371094,0.31609058380126953,1.0730439472872064,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The"," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The"
+2,The history of science demonstrates that,6,32,3,0.16860158700001193,0.1628347880000547,189.79655274536495,196.51820346883895,0.3282127380371094,0.31609058380126953,1.0354150306011718,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The"," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The"
+2,The history of science demonstrates that,6,64,1,0.35554915000000165,0.30591611599993485,180.00324287092153,209.20767704835018,0.34122753143310547,0.3172111511230469,1.1622439335627461,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first"," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first"
+2,The history of science demonstrates that,6,64,2,0.44248054399997727,0.30126852600005805,144.63912790706405,212.435068640352,0.34122753143310547,0.3172111511230469,1.4687247615102417,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first"," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first"
+2,The history of science demonstrates that,6,64,3,0.4738061269999889,0.38806509899995945,135.07634526642897,164.92078304626588,0.34122753143310547,0.3172111511230469,1.2209449605774478,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first"," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first"
+2,The history of science demonstrates that,6,128,1,0.753931955999974,0.6145895810000184,169.7765945339561,208.26906924085355,0.3656020164489746,0.3195919990539551,1.2267242714613338,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first known species to be discovered in the early 20th century . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first known species to be discovered in the early 20th century . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+2,The history of science demonstrates that,6,128,2,0.7555038609999656,0.6138731160000361,169.42335652736767,208.51214471492258,0.3656020164489746,0.3195919990539551,1.2307166437305281,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first known species to be discovered in the early 20th century . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first known species to be discovered in the early 20th century . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+2,The history of science demonstrates that,6,128,3,0.7674375660000123,0.6100196449999657,166.7888121077434,209.82930803811604,0.3656020164489746,0.3195919990539551,1.258053854970614,True,1.0," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first known species to be discovered in the early 20th century . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the first step in the evolution of the universe was to discover the first known known known species . 
+ = = = = = = = = 
+ The first known species was the protozoan , the protozoan , which was first discovered in the late 19th century . The protozoan was the first known species to be discovered in the early 20th century . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+3,Machine learning models are trained using,6,32,1,0.16632542100001046,0.16566519699995297,192.39392155212394,193.16066729458623,0.3282127380371094,0.31609058380126953,1.003985290887969,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = ="
+3,Machine learning models are trained using,6,32,2,0.1645305650000637,0.15275461999999607,194.4927375651303,209.48629900687013,0.3282127380371094,0.31609058380126953,1.0770905979803944,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = ="
+3,Machine learning models are trained using,6,32,3,0.1749245340000698,0.15962835499999528,182.93603114579247,200.46563782481468,0.3282127380371094,0.31609058380126953,1.0958236962353898,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = ="
+3,Machine learning models are trained using,6,64,1,0.3521410199999764,0.30092263299991373,181.74537007930599,212.6792503507649,0.34122753143310547,0.3172111511230469,1.1702045023648233,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+3,Machine learning models are trained using,6,64,2,0.362139792999983,0.29609602300001825,176.72733357972348,216.14609798388292,0.34122753143310547,0.3172111511230469,1.2230484872130845,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+3,Machine learning models are trained using,6,64,3,0.3472914459999856,0.3168070849999367,184.2832604636126,202.01568408740854,0.34122753143310547,0.3172111511230469,1.0962237350217563,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+3,Machine learning models are trained using,6,128,1,0.8818739820000019,0.8281442579999521,145.14545458037986,154.56244339498568,0.3656020164489746,0.3195919990539551,1.064879667378015,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+3,Machine learning models are trained using,6,128,2,0.7575156469999911,0.6812745270000278,168.9734073572232,187.8831439121087,0.3656020164489746,0.3195919990539551,1.111909541570105,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+3,Machine learning models are trained using,6,128,3,0.7606963599999972,0.6164413469999772,168.26687589250523,207.64343700002448,0.3656020164489746,0.3195919990539551,1.234012552373495,True,1.0," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the same neural networks . The neural networks are trained using the same neural networks . 
+ = = = = = = = = = = 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,32,1,0.17847008399996867,0.15048837799997727,179.3017590556276,212.64100540710746,0.3282127380371094,0.31609058380126953,1.185939315526383,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,32,2,0.16595179099999768,0.14924264600006154,192.8270843428285,214.4159250566142,0.3282127380371094,0.31609058380126953,1.1119595869395753,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,32,3,0.1650229809999928,0.1544228129999965,193.91238605731766,207.22326823563773,0.3282127380371094,0.31609058380126953,1.0686437955251893,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,64,1,0.354088135999973,0.3119885469999417,180.7459598138156,205.1357353191941,0.34122753143310547,0.3172111511230469,1.1349395335337074,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,64,2,0.349315340999965,0.3242524989999538,183.2155433448496,197.37704473330558,0.34122753143310547,0.3172111511230469,1.077294213852812,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,64,3,0.3464462200000753,0.3352556840000034,184.73285694958972,190.8990751071035,0.34122753143310547,0.3172111511230469,1.0333791089432263,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,128,1,0.9032988989999922,0.7770322600000554,141.70281857057938,164.7293253950497,0.3656020164489746,0.3195919990539551,1.1624985801746863,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,128,2,0.9208845289999772,0.7693032889999358,138.99679706748898,166.38431400234228,0.3656020164489746,0.3195919990539551,1.197037036195557,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+4,Climate change affects many aspects of,6,128,3,0.840150971000071,0.6096740859999272,152.35357027277564,209.94823781966562,0.3656020164489746,0.3195919990539551,1.3780329364370774,True,1.0," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," the ecosystem . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,32,1,0.16215920299998743,0.14978114699999878,197.33693437061652,213.64504572795306,0.3282127380371094,0.31609058380126953,1.0826409481293982,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,32,2,0.16260509699998238,0.14815890999989278,196.79579908865628,215.984310359891,0.3282127380371094,0.31609058380126953,1.0975046792670116,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,32,3,0.16216489800001455,0.1633632639999405,197.33000417881513,195.88247208388083,0.3282127380371094,0.31609058380126953,0.9926644095460385,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,64,1,0.34173679499997434,0.2917031910000105,187.27863354604472,219.40109664414913,0.34122753143310547,0.3172111511230469,1.1715223060414242,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,64,2,0.34178837599995404,0.3053211309999142,187.25037038710937,209.61536396253553,0.34122753143310547,0.3172111511230469,1.119438981771786,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,64,3,0.34480028899997706,0.3017399050000904,185.61469361182657,212.1032019281004,0.34122753143310547,0.3172111511230469,1.142706958166086,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,128,1,0.7713705879999679,0.6933209049999505,165.93839847054852,184.61869399424663,0.3656020164489746,0.3195919990539551,1.1125736761103764,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,128,2,0.9352727870000308,0.7585519219999242,136.85846715434883,168.74256894970046,0.3656020164489746,0.3195919990539551,1.2329713495869625,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
+5,The development of modern technology has,6,128,3,0.9115730960000974,0.8136010929999884,140.41660571341205,157.32525570734677,0.3656020164489746,0.3195919990539551,1.1204177376886961,True,1.0," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="," been a major challenge for the industry . 
+ = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ="
