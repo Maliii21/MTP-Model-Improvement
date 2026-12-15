@@ -14,7 +14,7 @@ CONFIG_PATH = PROJECT_ROOT / "configs" / "shared_config.yaml"
 
 def load_config(config_path=CONFIG_PATH):
     """Load the shared project configuration."""
-    with open(config_path, "r") as file:
+    with open(config_path, "r", encoding="utf-8") as file:
         return yaml.safe_load(file)
 
 
@@ -37,7 +37,8 @@ def load_raw_dataset(config=None):
 
     dataset = load_dataset(
         config["dataset_name"],
-        config["dataset_config"]
+        config["dataset_config"],
+        revision=config.get("dataset_revision")
     )
 
     required_splits = ["train", "validation", "test"]

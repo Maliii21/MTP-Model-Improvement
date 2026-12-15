@@ -14,7 +14,8 @@ def build_base_ntp(config=None):
     set_seed(config["seed"])
 
     model = AutoModelForCausalLM.from_pretrained(
-        config["model_name"]
+        config["model_name"],
+        revision=config.get("model_revision")
     )
 
     model.config.pad_token_id = model.config.eos_token_id

@@ -13,7 +13,8 @@ def get_tokenizer(config=None):
         config = load_config()
 
     tokenizer = AutoTokenizer.from_pretrained(
-        config["model_name"]
+        config["model_name"],
+        revision=config.get("model_revision")
     )
 
     if tokenizer.pad_token is None:
