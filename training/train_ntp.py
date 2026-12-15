@@ -7,14 +7,19 @@ from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+import yaml
 
 from torch.utils.data import DataLoader
 from transformers import default_data_collator
 
 from data.data_pipeline import load_config, set_seed
 from data.tokenization import prepare_dataset
-from models.base_ntp import build_base_ntp
+from models.base_ntp import build_base_ntp, count_parameters
 
+from training.provenance import (
+    collect_run_provenance,
+    save_run_provenance
+)
 
 def evaluate(model, dataset, batch_size, device):
 
@@ -97,9 +102,18 @@ def resolve_training_steps(train_config, max_steps=None, pilot=False):
 
     return steps
 
-def train(max_steps=None, output_dir=None, pilot=False):
+def train(
+    max_steps=None,
+    output_dir=None,
+    pilot=False,
+    seed=None
+):
 
     config = load_config()
+
+    if seed is not None:
+        config["seed"] = seed
+
     set_seed(config["seed"])
 
     train_config = config["training"]
@@ -110,6 +124,27 @@ def train(max_steps=None, output_dir=None, pilot=False):
         pilot=pilot
     )
 
+    experiment = "base_ntp"
+
+    run_type = "pilot" if pilot else "final"
+
+    if output_dir is None:
+        output_dir = (
+            Path(config["phase2"]["output_root"])
+            / experiment
+            / f"seed_{config['seed']}"
+            / run_type
+        )
+
+    save_dir = Path(output_dir)
+
+    if save_dir.exists() and any(save_dir.iterdir()):
+        raise FileExistsError(
+            f"Run directory is not empty: {save_dir}"
+        )
+
+    save_dir.mkdir(parents=True, exist_ok=True)
+
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
     )
@@ -119,7 +154,16 @@ def train(max_steps=None, output_dir=None, pilot=False):
         and device.type == "cuda"
     )
 
-    dataset, tokenizer = prepare_dataset()
+    dataset, tokenizer = prepare_dataset(config)
+
+    provenance = collect_run_provenance(
+        config=config,
+        dataset=dataset,
+        tokenizer=tokenizer,
+        device=device,
+        experiment="base_ntp",
+        pilot=pilot
+    )
 
     train_dataset = dataset["train"]
     val_dataset = dataset[config["evaluation"]["split"]]
@@ -127,6 +171,11 @@ def train(max_steps=None, output_dir=None, pilot=False):
     accumulation_steps = (
         train_config["gradient_accumulation_steps"]
     )
+
+    if accumulation_steps <= 0:
+        raise ValueError(
+            "gradient_accumulation_steps must be positive."
+        )
 
     generator = torch.Generator()
     generator.manual_seed(config["seed"])
@@ -175,10 +224,18 @@ def train(max_steps=None, output_dir=None, pilot=False):
     logs = []
 
     print("Starting Base NTP Training")
+    print("Seed:", config["seed"])
     print("Device:", device)
     print("FP16:", use_fp16)
     print("Optimizer steps:", steps)
     print("Gradient accumulation:", accumulation_steps)
+
+    print(
+        "Effective batch size:",
+        train_config["batch_size"] * accumulation_steps
+    )
+
+    print("Output directory:", save_dir)
     print("-" * 50)
 
     while global_step < steps:
@@ -207,8 +264,10 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
             scaler.scale(loss).backward()
 
-            running_loss += raw_loss.item()
-            total_training_loss += raw_loss.item()
+            raw_loss_value = raw_loss.detach().item()
+
+            running_loss += raw_loss_value
+            total_training_loss += raw_loss_value
             total_input_tokens += batch["input_ids"].numel()
             micro_step += 1
 
@@ -221,9 +280,15 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
                 optimizer.zero_grad(set_to_none=True)
 
-                if scaler.get_scale() < old_scale:
+                if scaler.is_enabled() and scaler.get_scale() < old_scale:
                     skipped_updates += 1
                     running_loss = 0.0
+
+                    print(
+                        "Warning: FP16 optimizer update skipped.",
+                        "Total skipped:",
+                        skipped_updates
+                    )
 
                     if skipped_updates > 20:
                         raise RuntimeError(
@@ -253,7 +318,10 @@ def train(max_steps=None, output_dir=None, pilot=False):
                     entry = {
                         "step": global_step,
                         "training_loss": step_loss,
-                        "elapsed_seconds": elapsed
+                        "head1_loss": step_loss,
+                        "elapsed_seconds": elapsed,
+                        "micro_steps": micro_step,
+                        "skipped_updates": skipped_updates
                     }
 
                     logs.append(entry)
@@ -297,93 +365,140 @@ def train(max_steps=None, output_dir=None, pilot=False):
         device
     )
 
+    parameter_counts = count_parameters(model)
+
+    total_params = parameter_counts["total_parameters"]
+
+    trainable_params = parameter_counts[
+        "trainable_parameters"
+    ]
+
     results = {
-        "model": "Base NTP",
+        "model": "base_ntp",
+        "experiment_name": "base_ntp",
         "model_name": config["model_name"],
-        "experiment": "pilot" if pilot else "final",
+        "model_revision": config.get("model_revision"),
+
+        "dataset_name": config["dataset_name"],
+        "dataset_config": config["dataset_config"],
+        "dataset_revision": config.get("dataset_revision"),
+
+        "experiment": run_type,
         "seed": config["seed"],
+
         "sequence_length": config["max_seq_length"],
         "batch_size": train_config["batch_size"],
+
         "gradient_accumulation_steps": accumulation_steps,
+
         "effective_batch_size": (
             train_config["batch_size"] * accumulation_steps
         ),
+
         "learning_rate": train_config["learning_rate"],
         "optimizer": "AdamW",
+        "weight_decay": train_config["weight_decay"],
         "fp16": use_fp16,
+
+        "planned_optimizer_updates": steps,
+        "successful_optimizer_updates": global_step,
         "training_steps": global_step,
+
         "micro_steps": micro_step,
         "skipped_updates": skipped_updates,
         "training_input_tokens": total_input_tokens,
+
         "average_training_loss": (
             total_training_loss / micro_step
         ),
+
+        "average_head1_training_loss": (
+            total_training_loss / micro_step
+        ),
+
         "training_time_seconds": training_time,
         "peak_gpu_memory_gib": peak_gpu_memory,
+
         "validation_sequences": len(val_dataset),
+
+        "total_parameters": total_params,
+        "trainable_parameters": trainable_params,
+
         **metrics
     }
-
-    results_dir = Path("results")
-    results_dir.mkdir(exist_ok=True)
-
-    experiment_name = (
-        "base_ntp_pilot" if pilot else "base_ntp"
-    )
-
-    with open(
-        results_dir / f"{experiment_name}_metrics.json",
-        "w"
-    ) as file:
-        json.dump(results, file, indent=4)
-
-    with open(
-        results_dir / f"{experiment_name}_training_logs.json",
-        "w"
-    ) as file:
-        json.dump(logs, file, indent=4)
 
     print("\nFinal Results:")
     print(json.dumps(results, indent=4))
 
-    if output_dir and not pilot:
+    model.save_pretrained(save_dir)
+    tokenizer.save_pretrained(save_dir)
 
-        output_dir = Path(output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
+    with open(
+        save_dir / "metrics.json",
+        "w",
+        encoding="utf-8"
+    ) as file:
+        json.dump(results, file, indent=4)
 
-        model.save_pretrained(output_dir)
-        tokenizer.save_pretrained(output_dir)
+    with open(
+        save_dir / "training_logs.json",
+        "w",
+        encoding="utf-8"
+    ) as file:
+        json.dump(logs, file, indent=4)
 
-        with open(output_dir / "metrics.json", "w") as file:
-            json.dump(results, file, indent=4)
+    with open(
+        save_dir / "shared_config.yaml",
+        "w",
+        encoding="utf-8"
+    ) as file:
+        yaml.safe_dump(
+            config,
+            file,
+            sort_keys=False
+        )
+    save_run_provenance(
+        directory=save_dir,
+        provenance=provenance,
+        checkpoint_filename="model.safetensors"
+    )
 
-        with open(output_dir / "training_logs.json", "w") as file:
-            json.dump(logs, file, indent=4)
-
-        print("\nModel saved to:", output_dir)
+    print("\nModel saved to:", save_dir)
 
     return results
 
 
 if __name__ == "__main__":
 
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description="Train the Phase 2 NTP baseline."
+    )
 
     parser.add_argument(
         "--max_steps",
         type=int,
-        default=None
+        default=None,
+        help="Override successful optimizer updates."
     )
 
     parser.add_argument(
         "--output_dir",
         type=str,
-        default=None
+        default=None,
+        help="Directory used to save the run."
     )
 
     parser.add_argument(
         "--pilot",
-        action="store_true"
+        action="store_true",
+        help="Run a 20-update pilot experiment."
+    )
+
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Override the random seed."
     )
 
     args = parser.parse_args()
@@ -391,5 +506,6 @@ if __name__ == "__main__":
     train(
         max_steps=args.max_steps,
         output_dir=args.output_dir,
-        pilot=args.pilot
+        pilot=args.pilot,
+        seed=args.seed
     )

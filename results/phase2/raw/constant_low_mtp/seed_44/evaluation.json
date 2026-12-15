@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "experiment_name": "constant_low_mtp",
+  "seed": 44,
+  "run_type": "final",
+  "checkpoint_sha256": "f82de2c145ca4e0da8d76edb91bb31c114bca2c77d4867acf28718fe7c818487",
+  "evaluation_precision": "float32",
+  "evaluation_device": "cuda",
+  "evaluation_batch_size": 4,
+  "splits": {
+    "validation": {
+      "head1": {
+        "loss": 3.7104332171093994,
+        "perplexity": 40.87150892917674,
+        "top1_accuracy": 0.35373128850866714,
+        "evaluation_tokens": 245237
+      },
+      "head2": {
+        "loss": 7.321048888435178,
+        "perplexity": 1511.7888362706813,
+        "top1_accuracy": 0.09691910598176781,
+        "evaluation_tokens": 243306
+      }
+    },
+    "test": {
+      "head1": {
+        "loss": 3.7001054664853767,
+        "perplexity": 40.451570420060435,
+        "top1_accuracy": 0.3547754677976595,
+        "evaluation_tokens": 281051
+      },
+      "head2": {
+        "loss": 7.353629408314385,
+        "perplexity": 1561.8548624461914,
+        "top1_accuracy": 0.09580114618524017,
+        "evaluation_tokens": 278838
+      }
+    }
+  }
+}

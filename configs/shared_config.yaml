@@ -1,8 +1,9 @@
-
 model_name: "distilbert/distilgpt2"
+model_revision: "2290a62682d06624634c1f46a6ad5be0f47f38aa"
 
 dataset_name: "Salesforce/wikitext"
 dataset_config: "wikitext-2-raw-v1"
+dataset_revision: "b08601e04326c79dfdd32d625aee71d232d685c3"
 
 seed: 42
 max_seq_length: 128
@@ -32,5 +33,42 @@ evaluation:
     - peak_gpu_memory
 
 improvement:
-  method: "dynamic_loss_weighting"
+  method: "scheduled_auxiliary_loss_weighting"
   target_metric: "validation_perplexity"
+
+phase2:
+  seeds: [42, 43, 44]
+
+  evaluation_splits:
+    - validation
+    - test
+
+  experiments:
+    base_ntp:
+      model_type: "ntp"
+
+    standard_mtp:
+      model_type: "mtp"
+      schedule: "constant"
+      start_weight: 0.5
+      end_weight: 0.5
+
+    improved_mtp:
+      model_type: "mtp"
+      schedule: "linear"
+      start_weight: 0.1
+      end_weight: 0.9
+
+    reverse_mtp:
+      model_type: "mtp"
+      schedule: "linear"
+      start_weight: 0.9
+      end_weight: 0.1
+
+    constant_low_mtp:
+      model_type: "mtp"
+      schedule: "constant"
+      start_weight: 0.1
+      end_weight: 0.1
+
+  output_root: "runs/phase2"

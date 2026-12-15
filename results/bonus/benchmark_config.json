@@ -1,0 +1,25 @@
+{
+    "checkpoint": "/content/drive/MyDrive/MTP-Project/phase2/base_ntp/seed_42/final",
+    "gpu": "Tesla T4",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "precision": "float32",
+    "batch_size": 1,
+    "decoding": "greedy",
+    "stop_at_eos": false,
+    "prompts": [
+        "Artificial intelligence is transforming the way",
+        "The history of science demonstrates that",
+        "Machine learning models are trained using",
+        "Climate change affects many aspects of",
+        "The development of modern technology has"
+    ],
+    "generation_lengths": [
+        32,
+        64,
+        128
+    ],
+    "warmup_runs": 2,
+    "repetitions": 3,
+    "total_paired_measurements": 45
+}

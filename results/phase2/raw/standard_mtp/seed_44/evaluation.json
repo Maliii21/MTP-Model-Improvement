@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "experiment_name": "standard_mtp",
+  "seed": 44,
+  "run_type": "final",
+  "checkpoint_sha256": "ced5f5fc037c47e86ddcb34971c3dd544bd063ad8824c965d62df264777ec606",
+  "evaluation_precision": "float32",
+  "evaluation_device": "cuda",
+  "evaluation_batch_size": 4,
+  "splits": {
+    "validation": {
+      "head1": {
+        "loss": 3.7496273947776473,
+        "perplexity": 42.5052413741827,
+        "top1_accuracy": 0.3515578807439334,
+        "evaluation_tokens": 245237
+      },
+      "head2": {
+        "loss": 7.132273702052405,
+        "perplexity": 1251.719771656909,
+        "top1_accuracy": 0.11672544039193444,
+        "evaluation_tokens": 243306
+      }
+    },
+    "test": {
+      "head1": {
+        "loss": 3.7389101256285073,
+        "perplexity": 42.052133637890684,
+        "top1_accuracy": 0.35220653902672466,
+        "evaluation_tokens": 281051
+      },
+      "head2": {
+        "loss": 7.1595639591420746,
+        "perplexity": 1286.3499094820788,
+        "top1_accuracy": 0.11505964036465618,
+        "evaluation_tokens": 278838
+      }
+    }
+  }
+}

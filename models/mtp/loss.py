@@ -1,5 +1,7 @@
 
-"""Shifting, masking, and weighted loss for standard MTP."""
+"""Shifting, masking, and weighted loss for standard and scheduled MTP."""
+
+import math
 
 import torch
 import torch.nn.functional as F
@@ -84,7 +86,7 @@ def head_loss(logits, ids, mask, k):
                 "Logits contain NaN or infinity; cannot compute "
                 "an empty-target loss."
             )
-        return logits.float().sum() * 0.0
+        return logits.reshape(-1)[:0].float().sum()
 
     return F.cross_entropy(
         predictions.float(),
@@ -96,14 +98,17 @@ def mtp_loss(
     outputs,
     ids,
     mask,
-    loss_weights=(1.0, 0.5)
+    loss_weights=(1.0, 0.5),
+    return_components=False
 ):
     """Calculate the weighted two-head MTP loss.
 
     L_MTP = weight_1 * L_1 + weight_2 * L_2
 
-    Default:
-        L_MTP = L_1 + 0.5 * L_2
+    By default, return the total loss tensor.
+
+    When return_components=True, return the total loss
+    and detached per-head loss components for logging.
     """
 
     if not isinstance(outputs, (tuple, list)) or len(outputs) != 2:
@@ -111,15 +116,26 @@ def mtp_loss(
             "outputs must contain exactly (logits1, logits2)."
         )
 
-    if len(loss_weights) != 2:
+    if (
+        not isinstance(loss_weights, (tuple, list))
+        or len(loss_weights) != 2
+    ):
         raise ValueError(
             "loss_weights must contain exactly two values."
         )
 
-    weight1, weight2 = loss_weights
+    for weight in loss_weights:
+        if (
+            isinstance(weight, bool)
+            or not isinstance(weight, (int, float))
+            or not math.isfinite(weight)
+            or weight < 0
+        ):
+            raise ValueError(
+                "Loss weights must be finite and non-negative numbers."
+            )
 
-    if weight1 < 0 or weight2 < 0:
-        raise ValueError("Loss weights must be non-negative.")
+    weight1, weight2 = loss_weights
 
     logits1, logits2 = outputs
 
@@ -144,9 +160,25 @@ def mtp_loss(
         k=2
     )
 
+    weighted_auxiliary_loss = weight2 * loss2
+
     total_loss = (
         weight1 * loss1
-        + weight2 * loss2
+        + weighted_auxiliary_loss
     )
+
+    if return_components:
+        components = {
+            "head1_loss": loss1.detach(),
+            "head2_loss": loss2.detach(),
+            "head1_weight": float(weight1),
+            "auxiliary_weight": float(weight2),
+            "weighted_auxiliary_loss": (
+                weighted_auxiliary_loss.detach()
+            ),
+            "total_loss": total_loss.detach()
+        }
+
+        return total_loss, components
 
     return total_loss
