@@ -26,6 +26,7 @@ from transformers import default_data_collator
 from data.data_pipeline import load_config, set_seed
 from data.tokenization import prepare_dataset
 
+from models.mtp.schedules import get_experiment_weights
 from models.base_ntp import count_parameters
 from models.mtp.loss import mtp_loss
 from models.mtp.mtp_model import MTPModel
@@ -205,13 +206,31 @@ def verify_checkpoint(model, checkpoint_path, dataset, device):
 # 3. Training
 # ============================================================
 
-def train(max_steps=None, output_dir=None, pilot=False):
+def train(
+    max_steps=None,
+    output_dir=None,
+    pilot=False,
+    experiment="standard_mtp",
+    seed=None
+):
 
     # --------------------------------------------------------
     # Configuration and reproducibility
     # --------------------------------------------------------
 
     config = load_config()
+    if seed is not None:
+        config["seed"] = seed
+
+    experiments = config["phase2"]["experiments"]
+
+    if experiment not in experiments:
+        raise ValueError(f"Unknown experiment: {experiment}")
+
+    experiment_config = experiments[experiment]
+
+    if experiment_config["model_type"] != "mtp":
+        raise ValueError("This trainer supports MTP experiments only.")
 
     set_seed(config["seed"])
 
@@ -250,15 +269,32 @@ def train(max_steps=None, output_dir=None, pilot=False):
             "gradient_accumulation_steps must be positive."
         )
 
-    loss_weights = tuple(
-        config["mtp"]["loss_weights"]
+    initial_weights = get_experiment_weights(
+        config, experiment, 0, steps
     )
 
-    if len(loss_weights) != 2:
-        raise ValueError(
-            "MTP configuration must contain two loss weights."
+    final_weights = get_experiment_weights(
+        config, experiment, steps - 1, steps
+    )
+
+    run_type = "pilot" if pilot else "final"
+
+    if output_dir is None:
+        output_dir = (
+            Path(config["phase2"]["output_root"])
+            / experiment
+            / f"seed_{config['seed']}"
+            / run_type
         )
 
+    save_dir = Path(output_dir)
+
+    if save_dir.exists() and any(save_dir.iterdir()):
+        raise FileExistsError(
+            f"Run directory is not empty: {save_dir}"
+        )
+
+    save_dir.mkdir(parents=True, exist_ok=True)
     # --------------------------------------------------------
     # Dataset and tokenizer
     # --------------------------------------------------------
@@ -348,7 +384,14 @@ def train(max_steps=None, output_dir=None, pilot=False):
     skipped_updates = 0
 
     running_loss = 0.0
+    running_head1_loss = 0.0
+    running_head2_loss = 0.0
+
     total_training_loss = 0.0
+    total_head1_loss = 0.0
+    total_head2_loss = 0.0
+
+    successful_auxiliary_weights = []
 
     total_input_tokens = 0
 
@@ -358,7 +401,9 @@ def train(max_steps=None, output_dir=None, pilot=False):
     # Training information
     # --------------------------------------------------------
 
-    print("\nStarting Standard MTP Training")
+    print(f"\nStarting {experiment} Training")
+    print("Seed:", config["seed"])
+    print("Schedule:", experiment_config["schedule"])
 
     print("Device:", device)
     print("FP16:", use_fp16)
@@ -374,10 +419,9 @@ def train(max_steps=None, output_dir=None, pilot=False):
         train_config["batch_size"] * accumulation_steps
     )
 
-    print(
-        "Loss weights:",
-        loss_weights
-    )
+    print("Initial loss weights:", initial_weights)
+    print("Final loss weights:", final_weights)
+    print("Output directory:", save_dir)
 
     print("-" * 60)
 
@@ -394,7 +438,12 @@ def train(max_steps=None, output_dir=None, pilot=False):
             attention_mask = batch[
                 "attention_mask"
             ].to(device)
-
+            loss_weights = get_experiment_weights(
+                config=config,
+                experiment=experiment,
+                step=successful_updates,
+                total_steps=steps
+            )
             # ------------------------------------------------
             # Forward pass
             # ------------------------------------------------
@@ -410,11 +459,12 @@ def train(max_steps=None, output_dir=None, pilot=False):
                     attention_mask=attention_mask
                 )
 
-                raw_loss = mtp_loss(
+                raw_loss, components = mtp_loss(
                     outputs=outputs,
                     ids=input_ids,
                     mask=attention_mask,
-                    loss_weights=loss_weights
+                    loss_weights=loss_weights,
+                    return_components=True
                 )
 
                 # Gradient accumulation.
@@ -437,9 +487,16 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
             raw_loss_value = raw_loss.detach().item()
 
+            head1_value = components["head1_loss"].item()
+            head2_value = components["head2_loss"].item()
+
             running_loss += raw_loss_value
+            running_head1_loss += head1_value
+            running_head2_loss += head2_value
 
             total_training_loss += raw_loss_value
+            total_head1_loss += head1_value
+            total_head2_loss += head2_value
 
             total_input_tokens += input_ids.numel()
 
@@ -470,11 +527,13 @@ def train(max_steps=None, output_dir=None, pilot=False):
             # Detect skipped FP16 updates
             # ------------------------------------------------
 
-            if use_fp16 and scaler.get_scale() < old_scale:
+            if scaler.is_enabled() and scaler.get_scale() < old_scale:
 
                 skipped_updates += 1
 
                 running_loss = 0.0
+                running_head1_loss = 0.0
+                running_head2_loss = 0.0
 
                 print(
                     "Warning: FP16 optimizer update skipped.",
@@ -495,11 +554,23 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
             successful_updates += 1
 
-            step_loss = (
-                running_loss / accumulation_steps
+            successful_auxiliary_weights.append(
+                loss_weights[1]
+            )
+
+            step_loss = running_loss / accumulation_steps
+
+            step_head1_loss = (
+                running_head1_loss / accumulation_steps
+            )
+
+            step_head2_loss = (
+                running_head2_loss / accumulation_steps
             )
 
             running_loss = 0.0
+            running_head1_loss = 0.0
+            running_head2_loss = 0.0
 
             # ------------------------------------------------
             # Logging
@@ -521,7 +592,14 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
                 entry = {
                     "step": successful_updates,
+                    "schedule_index": successful_updates - 1,
                     "training_loss": step_loss,
+                    "head1_loss": step_head1_loss,
+                    "head2_loss": step_head2_loss,
+                    "auxiliary_weight": loss_weights[1],
+                    "weighted_auxiliary_loss": (
+                        loss_weights[1] * step_head2_loss
+                    ),
                     "elapsed_seconds": elapsed,
                     "micro_steps": micro_steps,
                     "skipped_updates": skipped_updates
@@ -532,6 +610,9 @@ def train(max_steps=None, output_dir=None, pilot=False):
                 print(
                     f"Step {successful_updates}/{steps} | "
                     f"Loss: {step_loss:.4f} | "
+                    f"L1: {step_head1_loss:.4f} | "
+                    f"L2: {step_head2_loss:.4f} | "
+                    f"Lambda: {loss_weights[1]:.4f} | "
                     f"Time: {elapsed:.2f}s",
                     flush=True
                 )
@@ -616,7 +697,13 @@ def train(max_steps=None, output_dir=None, pilot=False):
     # ========================================================
 
     results = {
-        "model": "Standard MTP",
+        "model": experiment,
+        "experiment_name": experiment,
+        "model_revision": config.get("model_revision"),
+        "dataset_name": config["dataset_name"],
+        "dataset_config": config["dataset_config"],
+        "dataset_revision": config.get("dataset_revision"),
+        "planned_optimizer_updates": steps,
         "model_name": config["model_name"],
         "experiment": "pilot" if pilot else "final",
 
@@ -640,7 +727,28 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
         "fp16": use_fp16,
 
-        "loss_weights": list(loss_weights),
+        "loss_schedule": experiment_config["schedule"],
+
+        "initial_loss_weights": list(initial_weights),
+
+        "final_loss_weights": list(final_weights),
+
+        "mean_auxiliary_weight": (
+            sum(successful_auxiliary_weights)
+            / len(successful_auxiliary_weights)
+        ),
+
+        "successful_auxiliary_weights": (
+            successful_auxiliary_weights
+        ),
+
+        "average_head1_training_loss": (
+            total_head1_loss / micro_steps
+        ),
+
+        "average_head2_training_loss": (
+            total_head2_loss / micro_steps
+        ),
 
         "successful_optimizer_updates": successful_updates,
 
@@ -666,48 +774,6 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
         **metrics
     }
-
-    # ========================================================
-    # Save Results and Training Logs
-    # ========================================================
-
-    results_dir = Path("results")
-
-    results_dir.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    experiment_name = (
-        "standard_mtp_pilot"
-        if pilot
-        else "standard_mtp"
-    )
-
-    metrics_path = (
-        results_dir / f"{experiment_name}_metrics.json"
-    )
-
-    logs_path = (
-        results_dir / f"{experiment_name}_training_logs.json"
-    )
-
-    with open(metrics_path, "w") as file:
-
-        json.dump(
-            results,
-            file,
-            indent=4
-        )
-
-    with open(logs_path, "w") as file:
-
-        json.dump(
-            logs,
-            file,
-            indent=4
-        )
-
 
     # ========================================================
     # Save Checkpoint
@@ -815,7 +881,7 @@ def train(max_steps=None, output_dir=None, pilot=False):
 def main():
 
     parser = argparse.ArgumentParser(
-        description="Train the standard two-head MTP model."
+        description="Train standard or scheduled two-head MTP models."
     )
 
     parser.add_argument(
@@ -838,12 +904,34 @@ def main():
         help="Run a 20-update pilot experiment."
     )
 
+    parser.add_argument(
+        "--experiment",
+        type=str,
+        default="standard_mtp",
+        choices=[
+            "standard_mtp",
+            "improved_mtp",
+            "reverse_mtp",
+            "constant_low_mtp"
+        ],
+        help="Select the Phase 2 MTP experiment."
+    )
+
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Override the random seed."
+    )
+
     args = parser.parse_args()
 
     train(
         max_steps=args.max_steps,
         output_dir=args.output_dir,
-        pilot=args.pilot
+        pilot=args.pilot,
+        experiment=args.experiment,
+        seed=args.seed
     )
 
 
