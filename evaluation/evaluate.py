@@ -123,7 +123,11 @@ def load_mtp_checkpoint(directory, bootstrap_directory, project_config):
 
     # The existing constructor accepts a project config and initializes GPT-2
     # from model_name. Use the local directory, then replace every weight.
-    bootstrap = {**project_config, "model_name": str(Path(bootstrap_directory).resolve())}
+    bootstrap = {
+    **project_config,
+    "model_name": str(Path(bootstrap_directory).resolve()),
+    "model_revision": None
+    }
     model = MTPModel(bootstrap)
     try:
         model.load_state_dict(state, strict=True)

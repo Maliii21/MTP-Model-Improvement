@@ -8,6 +8,28 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader
 from transformers import default_data_collator
 
+import argparse
+import json
+
+from pathlib import Path
+
+from data.data_pipeline import load_config
+from data.tokenization import prepare_dataset
+
+from evaluation.evaluate import (
+    load_backbone_config,
+    load_ntp_checkpoint,
+    load_mtp_checkpoint,
+    load_tokenizer,
+    resolve_device,
+    write_metrics
+)
+
+from training.provenance import (
+    collect_checkpoint_info,
+    collect_dataset_info,
+    collect_tokenizer_info
+)
 
 def score_head(logits, labels, mask, offset):
     """Calculate summed metrics for one prediction head."""
@@ -286,3 +308,154 @@ def evaluate_split(
         )
         for offset, statistics in totals.items()
     }
+
+def evaluate_run(
+    run_dir,
+    ntp_checkpoint=None,
+    device="auto"
+):
+    """Evaluate a saved Phase 2 experiment."""
+
+    run_dir = Path(run_dir)
+
+    config = load_config(
+        run_dir / "shared_config.yaml"
+    )
+
+    with (run_dir / "provenance.json").open(
+        encoding="utf-8"
+    ) as file:
+        provenance = json.load(file)
+
+    experiment = provenance["experiment_name"]
+
+    model_kind = config["phase2"]["experiments"][
+        experiment
+    ]["model_type"]
+
+    if provenance["seed"] != config["seed"]:
+        raise ValueError("Seed mismatch.")
+
+    checkpoint_filename = (
+        "model.safetensors"
+        if model_kind == "ntp"
+        else "model.pt"
+    )
+
+    checkpoint = collect_checkpoint_info(
+        run_dir,
+        checkpoint_filename
+    )
+
+    if checkpoint != provenance["checkpoint"]:
+        raise ValueError("Checkpoint identity mismatch.")
+
+    device = resolve_device(device)
+
+    backbone_config = load_backbone_config(run_dir)
+
+    saved_tokenizer = load_tokenizer(
+        run_dir,
+        backbone_config
+    )
+
+    dataset, tokenizer = prepare_dataset(config)
+
+    if collect_tokenizer_info(tokenizer) != provenance["tokenizer"]:
+        raise ValueError("Tokenizer fingerprint mismatch.")
+
+    if collect_tokenizer_info(saved_tokenizer) != provenance["tokenizer"]:
+        raise ValueError("Saved tokenizer fingerprint mismatch.")
+
+    if collect_dataset_info(dataset) != provenance["dataset"]["splits"]:
+        raise ValueError("Dataset fingerprint mismatch.")
+
+    if model_kind == "ntp":
+
+        model = load_ntp_checkpoint(
+            run_dir,
+            backbone_config
+        )
+
+    else:
+
+        if ntp_checkpoint is None:
+            raise ValueError(
+                "MTP evaluation requires an NTP bootstrap checkpoint."
+            )
+
+        model = load_mtp_checkpoint(
+            run_dir,
+            ntp_checkpoint,
+            config
+        )
+
+    results = {
+        "schema_version": 1,
+        "experiment_name": experiment,
+        "seed": config["seed"],
+        "run_type": provenance["run_type"],
+        "checkpoint_sha256": checkpoint["checkpoint_sha256"],
+        "evaluation_precision": "float32",
+        "evaluation_device": str(device),
+        "evaluation_batch_size": config["evaluation"]["batch_size"],
+        "splits": {}
+    }
+
+    for split in config["phase2"]["evaluation_splits"]:
+
+        print(f"Evaluating {experiment}: {split}")
+
+        results["splits"][split] = evaluate_split(
+            model=model,
+            dataset=dataset[split],
+            model_kind=model_kind,
+            batch_size=config["evaluation"]["batch_size"],
+            device=device
+        )
+
+    output_path = run_dir / "evaluation.json"
+
+    write_metrics(
+        output_path,
+        results
+    )
+
+    print(json.dumps(results, indent=4))
+    print("\nEvaluation saved to:", output_path)
+
+    return results
+
+
+def main():
+
+    parser = argparse.ArgumentParser(
+        description="Evaluate a Phase 2 experiment."
+    )
+
+    parser.add_argument(
+        "--run_dir",
+        required=True
+    )
+
+    parser.add_argument(
+        "--ntp_checkpoint",
+        default=None
+    )
+
+    parser.add_argument(
+        "--device",
+        default="auto"
+    )
+
+    args = parser.parse_args()
+
+    evaluate_run(
+        run_dir=args.run_dir,
+        ntp_checkpoint=args.ntp_checkpoint,
+        device=args.device
+    )
+
+
+if __name__ == "__main__":
+    main()
