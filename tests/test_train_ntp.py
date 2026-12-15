@@ -11,6 +11,9 @@ from transformers import GPT2Config, GPT2LMHeadModel
 from data.data_pipeline import load_config
 from training.train_ntp import resolve_training_steps
 
+from tokenizers import Tokenizer
+from tokenizers.models import WordLevel
+from transformers import PreTrainedTokenizerFast
 
 trainer = importlib.import_module("training.train_ntp")
 
@@ -54,9 +57,26 @@ def test_invalid_max_steps(max_steps):
             max_steps=max_steps
         )
 
-class TinyTokenizer:
-    def save_pretrained(self, output_dir):
-        pass
+def TinyTokenizer():
+
+    vocabulary = {
+        f"token_{index}": index
+        for index in range(64)
+    }
+
+    backend = Tokenizer(
+        WordLevel(
+            vocab=vocabulary,
+            unk_token="token_0"
+        )
+    )
+
+    return PreTrainedTokenizerFast(
+        tokenizer_object=backend,
+        unk_token="token_0",
+        eos_token="token_1",
+        pad_token="token_1"
+    )
 
 
 @pytest.fixture
@@ -93,7 +113,14 @@ def ntp_training_setup(monkeypatch, tmp_path):
 
     dataset = {
         "train": Dataset.from_list(samples),
-        "validation": Dataset.from_list(samples[:4])
+
+        "validation": Dataset.from_list(
+            samples[:4]
+        ),
+
+        "test": Dataset.from_list(
+            samples[4:8]
+        )
     }
 
     def build_tiny_model(current_config):
@@ -379,3 +406,86 @@ def test_ntp_skipped_optimizer_update(
     assert [
         entry["skipped_updates"] for entry in logs
     ] == [0, 1, 1]
+
+def test_ntp_run_provenance(
+    ntp_training_setup,
+    tmp_path
+):
+
+    from training.provenance import sha256_file
+
+    output_dir = tmp_path / "ntp_provenance"
+
+    trainer.train(
+        max_steps=2,
+        output_dir=output_dir,
+        seed=43
+    )
+
+    provenance_path = output_dir / "provenance.json"
+
+    assert provenance_path.is_file()
+
+    provenance = json.loads(
+        provenance_path.read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert provenance["schema_version"] == 1
+
+    assert provenance["experiment_name"] == "base_ntp"
+
+    assert provenance["run_type"] == "final"
+
+    assert provenance["seed"] == 43
+
+    assert provenance["model"]["revision"] == (
+        ntp_training_setup["model_revision"]
+    )
+
+    assert provenance["dataset"]["revision"] == (
+        ntp_training_setup["dataset_revision"]
+    )
+
+    splits = provenance["dataset"]["splits"]
+
+    assert set(splits) == {
+        "train",
+        "validation",
+        "test"
+    }
+
+    assert splits["train"]["sequences"] == 32
+
+    assert splits["validation"]["sequences"] == 4
+
+    assert splits["test"]["sequences"] == 4
+
+    for split_info in splits.values():
+
+        assert len(
+            split_info["blocks_sha256"]
+        ) == 64
+
+    assert provenance["tokenizer"]["vocabulary_size"] == 64
+
+    assert len(
+        provenance["tokenizer"]["sha256"]
+    ) == 64
+
+    assert provenance["environment"]["device"] == "cpu"
+
+    assert "code_commit" in provenance["git"]
+
+    checkpoint = provenance["checkpoint"]
+
+    assert checkpoint["filename"] == "model.safetensors"
+
+    assert checkpoint["size_bytes"] > 0
+
+    assert checkpoint["checkpoint_sha256"] == (
+        sha256_file(
+            output_dir / "model.safetensors"
+        )
+    )

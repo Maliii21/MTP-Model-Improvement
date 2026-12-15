@@ -195,3 +195,78 @@ def collect_checkpoint_info(directory, filename):
         "size_bytes": path.stat().st_size,
         "checkpoint_sha256": sha256_file(path)
     }
+
+def collect_run_provenance(
+    config,
+    dataset,
+    tokenizer,
+    device,
+    experiment,
+    pilot=False
+):
+    """Collect experiment provenance before training."""
+
+    return {
+        "schema_version": 1,
+
+        "experiment_name": experiment,
+
+        "run_type": "pilot" if pilot else "final",
+
+        "seed": config["seed"],
+
+        "model": {
+            "name": config["model_name"],
+            "revision": config.get("model_revision")
+        },
+
+        "dataset": {
+            "name": config["dataset_name"],
+            "configuration": config["dataset_config"],
+            "revision": config.get("dataset_revision"),
+            "sequence_length": config["max_seq_length"],
+            "splits": collect_dataset_info(dataset)
+        },
+
+        "tokenizer": collect_tokenizer_info(tokenizer),
+
+        "environment": collect_environment(device),
+
+        "git": collect_git_info()
+    }
+
+
+def save_run_provenance(
+    directory,
+    provenance,
+    checkpoint_filename
+):
+    """Complete and save provenance after checkpoint creation."""
+
+    directory = Path(directory)
+
+    payload = {
+        **provenance,
+
+        "checkpoint": collect_checkpoint_info(
+            directory,
+            checkpoint_filename
+        )
+    }
+
+    output_path = directory / "provenance.json"
+
+    contents = json.dumps(
+        payload,
+        indent=4,
+        allow_nan=False
+    )
+
+    with output_path.open(
+        "x",
+        encoding="utf-8"
+    ) as file:
+
+        file.write(contents + "\n")
+
+    return payload

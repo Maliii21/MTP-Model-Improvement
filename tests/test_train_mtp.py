@@ -9,13 +9,33 @@ import torch
 from datasets import Dataset
 from data.data_pipeline import load_config
 
+from tokenizers import Tokenizer
+from tokenizers.models import WordLevel
+from transformers import PreTrainedTokenizerFast
 
 trainer = importlib.import_module("training.train_mtp")
 
 
-class TinyTokenizer:
-    def save_pretrained(self, output_dir):
-        pass
+def TinyTokenizer():
+
+    vocabulary = {
+        f"token_{index}": index
+        for index in range(64)
+    }
+
+    backend = Tokenizer(
+        WordLevel(
+            vocab=vocabulary,
+            unk_token="token_0"
+        )
+    )
+
+    return PreTrainedTokenizerFast(
+        tokenizer_object=backend,
+        unk_token="token_0",
+        eos_token="token_1",
+        pad_token="token_1"
+    )
 
 
 @pytest.fixture
@@ -50,7 +70,14 @@ def training_setup(monkeypatch, tiny_mtp, tmp_path):
 
     dataset = {
         "train": Dataset.from_list(samples),
-        "validation": Dataset.from_list(samples[:4])
+
+        "validation": Dataset.from_list(
+            samples[:4]
+        ),
+
+        "test": Dataset.from_list(
+            samples[4:8]
+        )
     }
 
     monkeypatch.setattr(
@@ -391,3 +418,165 @@ def test_skipped_update_does_not_advance_schedule(
             sum(item["head2"] for item in group) / 4
         )
 
+@pytest.mark.parametrize(
+    "experiment",
+    [
+        "standard_mtp",
+        "improved_mtp",
+        "reverse_mtp",
+        "constant_low_mtp"
+    ]
+)
+def test_mtp_run_provenance(
+    training_setup,
+    tmp_path,
+    experiment
+):
+
+    from training.provenance import sha256_file
+
+    output_dir = tmp_path / experiment
+
+    results = trainer.train(
+        max_steps=3,
+        output_dir=output_dir,
+        experiment=experiment,
+        seed=43
+    )
+
+    provenance_path = output_dir / "provenance.json"
+
+    assert provenance_path.is_file()
+
+    provenance = json.loads(
+        provenance_path.read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert provenance["schema_version"] == 1
+
+    assert provenance["experiment_name"] == experiment
+
+    assert provenance["run_type"] == "final"
+
+    assert provenance["seed"] == 43
+
+    assert results["experiment_name"] == experiment
+
+    assert results["seed"] == 43
+
+    assert provenance["model"]["name"] == (
+        training_setup["model_name"]
+    )
+
+    assert provenance["model"]["revision"] == (
+        training_setup["model_revision"]
+    )
+
+    assert provenance["dataset"]["name"] == (
+        training_setup["dataset_name"]
+    )
+
+    assert provenance["dataset"]["revision"] == (
+        training_setup["dataset_revision"]
+    )
+
+    splits = provenance["dataset"]["splits"]
+
+    assert set(splits) == {
+        "train",
+        "validation",
+        "test"
+    }
+
+    assert splits["train"]["sequences"] == 32
+
+    assert splits["validation"]["sequences"] == 4
+
+    assert splits["test"]["sequences"] == 4
+
+    for split_info in splits.values():
+
+        assert len(
+            split_info["blocks_sha256"]
+        ) == 64
+
+    assert provenance["tokenizer"]["vocabulary_size"] == 64
+
+    assert len(
+        provenance["tokenizer"]["sha256"]
+    ) == 64
+
+    assert provenance["environment"]["device"] == "cpu"
+
+    assert "code_commit" in provenance["git"]
+
+    assert "working_tree_dirty" in provenance["git"]
+
+    checkpoint = provenance["checkpoint"]
+
+    assert checkpoint["filename"] == "model.pt"
+
+    assert checkpoint["size_bytes"] > 0
+
+    assert checkpoint["checkpoint_sha256"] == (
+        sha256_file(output_dir / "model.pt")
+    )
+
+    assert isinstance(
+        results["total_parameters"],
+        int
+    )
+
+    assert isinstance(
+        results["trainable_parameters"],
+        int
+    )
+
+    assert results["total_parameters"] > 0
+
+def test_mtp_dataset_fingerprints_match_across_seeds(
+    training_setup,
+    tmp_path
+):
+
+    first_dir = tmp_path / "seed_42"
+
+    second_dir = tmp_path / "seed_43"
+
+    trainer.train(
+        max_steps=2,
+        output_dir=first_dir,
+        experiment="improved_mtp",
+        seed=42
+    )
+
+    trainer.train(
+        max_steps=2,
+        output_dir=second_dir,
+        experiment="improved_mtp",
+        seed=43
+    )
+
+    first = json.loads(
+        (first_dir / "provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    second = json.loads(
+        (second_dir / "provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert first["seed"] == 42
+
+    assert second["seed"] == 43
+
+    assert first["dataset"] == second["dataset"]
+
+    assert first["tokenizer"] == second["tokenizer"]
+
+    assert first["model"] == second["model"]

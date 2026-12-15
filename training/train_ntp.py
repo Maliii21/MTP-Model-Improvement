@@ -16,6 +16,10 @@ from data.data_pipeline import load_config, set_seed
 from data.tokenization import prepare_dataset
 from models.base_ntp import build_base_ntp, count_parameters
 
+from training.provenance import (
+    collect_run_provenance,
+    save_run_provenance
+)
 
 def evaluate(model, dataset, batch_size, device):
 
@@ -151,6 +155,15 @@ def train(
     )
 
     dataset, tokenizer = prepare_dataset(config)
+
+    provenance = collect_run_provenance(
+        config=config,
+        dataset=dataset,
+        tokenizer=tokenizer,
+        device=device,
+        experiment="base_ntp",
+        pilot=pilot
+    )
 
     train_dataset = dataset["train"]
     val_dataset = dataset[config["evaluation"]["split"]]
@@ -444,6 +457,11 @@ def train(
             file,
             sort_keys=False
         )
+    save_run_provenance(
+        directory=save_dir,
+        provenance=provenance,
+        checkpoint_filename="model.safetensors"
+    )
 
     print("\nModel saved to:", save_dir)
 

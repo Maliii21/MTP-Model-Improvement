@@ -31,6 +31,10 @@ from models.base_ntp import count_parameters
 from models.mtp.loss import mtp_loss
 from models.mtp.mtp_model import MTPModel
 
+from training.provenance import (
+    collect_run_provenance,
+    save_run_provenance
+)
 
 # ============================================================
 # 1. Evaluation
@@ -300,6 +304,15 @@ def train(
     # --------------------------------------------------------
 
     dataset, tokenizer = prepare_dataset(config)
+
+    provenance = collect_run_provenance(
+        config=config,
+        dataset=dataset,
+        tokenizer=tokenizer,
+        device=device,
+        experiment=experiment,
+        pilot=pilot
+    )
 
     train_dataset = dataset["train"]
 
@@ -855,6 +868,18 @@ def train(
             checkpoint_path=checkpoint_path,
             dataset=val_dataset,
             device=device
+        )
+
+        # Save the complete experiment provenance.
+        save_run_provenance(
+            directory=save_dir,
+            provenance=provenance,
+            checkpoint_filename="model.pt"
+        )
+
+        print(
+            "Experiment provenance saved to:",
+            save_dir / "provenance.json"
         )
 
 
