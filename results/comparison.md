@@ -36,15 +36,33 @@ Signed differences are MTP minus NTP. Relative differences divide that change by
 | Training time (s) | 104.33335588099999 | 158.7342786129998 | +54.400923 s | +52.14% | Lower |
 | Peak allocated GPU memory (GiB) | 1.933581829071045 | 2.729666233062744 | +0.796084 GiB | +41.17% | Lower |
 
+### Additional NTP training-budget verification
+
+Six dedicated unit tests were added to verify the NTP
+training-budget resolution, including the default training
+budget, pilot mode, explicit overrides, and invalid values.
+
+- Dedicated tests: 6 passed in 17.87 seconds.
+- Full test suite: 97 passed in 12.84 seconds.
+- Failed tests: 0.
+
+These tests do not require dataset downloads, pretrained
+model loading, or GPU training.
+
+The original Phase 1 experimental results remain unchanged.
+
 In this run, NTP's lower cross-entropy means it assigned a higher geometric mean probability to the observed next tokens. MTP's perplexity was 5.20% higher, consistent with the exponential mapping from loss. NTP also predicted the correct next token 0.3474 percentage points more often. MTP took 54.40 seconds longer and used 0.796 GiB more peak allocated memory at the same recorded input-token and optimizer budget. Its second vocabulary projection and auxiliary loss add work and parameters. The measurements establish the cost for the full training run. Per-operation costs were outside the measurement.
 
 ## Reproducibility and handover
 
 ### Team action items
 
-- Review and integrate the fixture rename in PR #21. Student 3's branch already includes it. [PR #21](https://github.com/Maliii21/MTP-Model-Improvement/pull/21)
-- Ask Student 2 to identify the producing MTP revision or notebook. The environment record points to `9993823`, where the MTP model and trainer are placeholders. Confirm the historical pretrained snapshot and training data order if records are available, and retain any publisher checkpoint hashes the producers can supply. [MTP environment](https://drive.google.com/file/d/1e891nYJhGOC2Wzk7iqwIb8BtKjHDW2VD/view) · [Recorded revision](https://github.com/Maliii21/MTP-Model-Improvement/commit/999382395e71eae06bc21a9e3df4db6f8d7ab178)
-- Confirm the intended behavior of the previously documented MTP empty-loss edge case with the model owner. The fallback can return `NaN` when there are no valid pairs and logits are non-finite. The evaluator handles non-finite scored values explicitly. [MTP loss](../models/mtp/loss.py#L80)
+- **Completed:** The pytest fixture integration is present in the current repository.
+- **Completed:** The MTP empty-target loss now rejects non-finite logits explicitly. The corresponding unit tests pass.
+- **Completed:** All 91 existing unit tests passed on Windows using Python 3.13.1 and PyTorch 2.14.1+cpu.
+- **Completed:** The comparison CSV was reproduced with an identical SHA-256 hash, and both comparison figures were regenerated.
+- **Pending:** Confirm the original Standard MTP producing revision and the supporting provenance records.
+- **Pending:** Verify access to both original model checkpoints and compare their recorded SHA-256 hashes.
 
 ### Experimental limitations and operational notes
 
@@ -55,37 +73,42 @@ In this run, NTP's lower cross-entropy means it assigned a higher geometric mean
 
 ## Conclusion
 
-With the recorded budgets and shared evaluator, Base NTP had slightly better next-token quality and lower training cost in this pair of runs. The single-run design supports a descriptive comparison. It provides no statistical significance estimate or evidence of general superiority. A later experiment can test whether dynamic auxiliary-loss weighting narrows the quality gap under the same budget. Retaining the validation protocol and reporting time and memory alongside perplexity would show whether a quality gain justifies the auxiliary head's cost.
+With the recorded budgets and shared evaluator, Base NTP had slightly better next-token quality and lower training cost in this pair of runs. The single-run design supports a descriptive comparison. It provides no statistical significance estimate or evidence of general superiority. A later experiment can test whether scheduled auxiliary loss weighting narrows the quality gap under the same budget. Retaining the validation protocol and reporting time and memory alongside perplexity would show whether a quality gain justifies the auxiliary head's cost.
 
 ## Reproducing the Student 3 workflow
 
 ### Windows CPU tests
 
-Use 64-bit Python 3.13.2. From the repository root in PowerShell, set `$basePython` to your Python 3.13.2 executable. Run this setup on a fresh checkout. The commands pin the verified local versions, including the CPU-only PyTorch wheel and the packages imported by the evaluator, comparison script, and tests.
+The current repository was successfully tested on Windows using Python 3.13.1, PyTorch 2.14.1+cpu, Transformers 5.22.1, Datasets 4.8.5, and Pytest 9.2.0.
+
+From the repository root, create an isolated environment and install the pinned dependencies:
 
 ```powershell
-$basePython = 'C:\Path\To\Python313\python.exe'  # Replace with the installed 3.13.2 interpreter
-& $basePython -c "import struct, sys; assert sys.version_info[:3] == (3, 13, 2) and struct.calcsize('P') == 8; print(sys.version)"
-if ($LASTEXITCODE -ne 0) { throw 'Python 3.13.2 (64-bit) is required for this setup' }
-& $basePython -m venv .venv
-if ($LASTEXITCODE -ne 0) { throw 'Virtual environment creation failed' }
-$venvPython = '.\.venv\Scripts\python.exe'
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 
-& $venvPython -m pip install --only-binary=:all: --index-url https://pypi.org/simple 'pip==26.3'
-& $venvPython -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu 'torch==2.14.1+cpu'
-& $venvPython -m pip install --only-binary=:all: --index-url https://pypi.org/simple `
-    'transformers==5.22.1' 'datasets==4.8.5' 'PyYAML==6.0.3' 'numpy==2.4.6' `
-    'pytest==9.2.0' 'matplotlib==3.11.2' 'safetensors==0.8.0' 'tokenizers==0.23.3' `
-    'Pillow==13.0.0' 'huggingface-hub==1.33.0'
-& $venvPython -m pip check
+python -m pip install --upgrade pip
+python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m pip check
 
-$env:PYTHONDONTWRITEBYTECODE = '1'
-$env:HF_HUB_OFFLINE = '1'
-$env:HF_DATASETS_OFFLINE = '1'
-& $venvPython -m pytest tests/ -v --tb=short -p no:cacheprovider
+python -m pytest tests/ -v
 ```
 
-The offline tests exercise synthetic inputs and tiny local checkpoints, including the 30-update overfit test. The recorded full run collected and passed 86 cases. [Test evidence](logs/student3_tests.md)
+Verification performed on 15 December 2026:
+
+| Check | Result |
+|---|---|
+| Dependency consistency | No broken requirements found |
+| Tests collected | 91 |
+| Tests passed | 91 |
+| Tests failed | 0 |
+| Initial test duration | 18.15 seconds |
+| Test duration after NTP pilot fix | 18.08 seconds |
+
+The tests cover target shifting, masking, weighted cross-entropy, gradient flow, checkpoint loading, evaluation, and comparison.
+
+The earlier Student 3 test run of 86 cases remains documented in `logs/student3_tests.md` as historical evidence.
 
 ### Final evaluation on a Colab T4
 
@@ -105,16 +128,45 @@ The command writes a paired JSON only after both evaluations succeed. Check for 
 
 ### Rebuild the comparison from the recorded metrics
 
-The comparison reads the paired evaluation JSON and both original final training summaries. It can run locally without checkpoints, dataset access, or CUDA. From the repository root, direct a reviewer run to the ignored `.venv` folder to preserve the submitted artifacts.
+The comparison script reads the paired evaluation JSON and the original final training summaries. It does not require GPU access, model checkpoints, or retraining.
+
+Run from the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m evaluation.compare --evaluation results/evaluation_metrics.json `
-    --ntp-metrics results/base_ntp_metrics.json --mtp-metrics results/standard_mtp_metrics.json `
-    --csv .venv/reproduced/metrics.csv --figures-dir .venv/reproduced/figures
+python -m evaluation.compare --csv reproduced/metrics.csv --figures-dir reproduced/figures
 ```
 
-Expected outputs are a five-row `metrics.csv`, `validation_metrics.png`, and `training_cost.png`. With default arguments, the CSV goes to `results/metrics.csv` and both figures go to `results/figures/`. The submitted analysis and test log document the verified run. Git attributes preserve the two imported JSON files byte for byte and keep the comparison CSV on LF line endings.
+Verify the generated CSV:
+
+```powershell
+Get-FileHash results/metrics.csv -Algorithm SHA256
+Get-FileHash reproduced/metrics.csv -Algorithm SHA256
+```
+
+On 15 December 2026, both files produced the same SHA-256:
+
+```text
+EC4CB3B4A27524E8F41CC613FE80D80DD0B4A69A45EDB7495A0A697C30111CF6
+```
+
+The reproduced CSV was byte-identical to the original. Both comparison figures were also regenerated successfully.
+
+Generated artifacts:
+
+- `reproduced/metrics.csv`
+- `reproduced/figures/validation_metrics.png`
+- `reproduced/figures/training_cost.png`
+
+The `reproduced/` directory is excluded from Git to protect the original submitted results.
+
+Some historical training metadata fields remain unavailable, including the exact pretrained revision and training data fingerprint. These limitations are retained rather than filled retrospectively.
+
+This verification establishes reproducibility of the comparison artifacts from the recorded metrics, not reproducibility of the original model training.
 
 ### Shared documentation handover
 
-The shared README refers readers to a blank `requirements.txt`, shows an evaluator example without the required checkpoint arguments, and still lists results as pending. The team can update those shared files using the verified setup and results above.
+The repository now includes pinned dependencies, restored research paper files, and an updated local verification workflow.
+
+Phase 2 will extend the training and evaluation pipelines to support scheduled auxiliary loss weighting, multiple seeds, test-split evaluation, per-head metrics, and isolated experiment outputs.
+
+Historical Phase 1 results are preserved unchanged.

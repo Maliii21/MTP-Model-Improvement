@@ -84,6 +84,18 @@ def evaluate(model, dataset, batch_size, device):
         "evaluation_tokens": total_tokens
     }
 
+def resolve_training_steps(train_config, max_steps=None, pilot=False):
+    """Resolve and validate the successful optimizer-update budget."""
+
+    steps = (
+        max_steps if max_steps is not None
+        else (20 if pilot else train_config["max_steps"])
+    )
+
+    if steps <= 0:
+        raise ValueError("max_steps must be positive.")
+
+    return steps
 
 def train(max_steps=None, output_dir=None, pilot=False):
 
@@ -91,6 +103,12 @@ def train(max_steps=None, output_dir=None, pilot=False):
     set_seed(config["seed"])
 
     train_config = config["training"]
+
+    steps = resolve_training_steps(
+        train_config,
+        max_steps=max_steps,
+        pilot=pilot
+    )
 
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
@@ -105,11 +123,6 @@ def train(max_steps=None, output_dir=None, pilot=False):
 
     train_dataset = dataset["train"]
     val_dataset = dataset[config["evaluation"]["split"]]
-
-    steps = (
-        max_steps if max_steps is not None
-        else train_config["max_steps"]
-    )
 
     accumulation_steps = (
         train_config["gradient_accumulation_steps"]

@@ -1,0 +1,64 @@
+{
+    "model": "Base NTP",
+    "verification_date": "2026-12-15",
+    "checkpoint_sha256": "479d564a0705177d90b01c03cd28f56676f87063a4a050bed3a5a39ae2517513",
+    "expected_sha256": "479d564a0705177d90b01c03cd28f56676f87063a4a050bed3a5a39ae2517513",
+    "hash_match": true,
+    "model_loading": "passed",
+    "tokenizer_loading": "passed",
+    "parameter_count": 81912576,
+    "architecture": {
+        "model_type": "gpt2",
+        "layers": 6,
+        "hidden_size": 768,
+        "attention_heads": 12,
+        "vocabulary_size": 50257
+    },
+    "forward_pass": {
+        "input_shape": [
+            1,
+            8
+        ],
+        "logits_shape": [
+            1,
+            8,
+            50257
+        ],
+        "all_logits_finite": true
+    },
+    "saved_metrics_verified": true,
+    "saved_metrics": {
+        "model": "Base NTP",
+        "model_name": "distilbert/distilgpt2",
+        "experiment": "final",
+        "seed": 42,
+        "sequence_length": 128,
+        "batch_size": 4,
+        "gradient_accumulation_steps": 4,
+        "effective_batch_size": 16,
+        "learning_rate": 5e-05,
+        "optimizer": "AdamW",
+        "fp16": true,
+        "training_steps": 500,
+        "micro_steps": 2004,
+        "skipped_updates": 1,
+        "training_input_tokens": 1026048,
+        "average_training_loss": 3.876944478638396,
+        "training_time_seconds": 104.33335588099999,
+        "peak_gpu_memory_gib": 1.933581829071045,
+        "validation_sequences": 1931,
+        "validation_loss": 3.700431005063151,
+        "perplexity": 40.4647411104313,
+        "top1_accuracy": 0.35457944763636806,
+        "evaluation_tokens": 245237
+    },
+    "verification_environment": {
+        "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+        "torch": "2.14.1+cpu",
+        "transformers": "5.24.1",
+        "device": "cpu"
+    },
+    "full_evaluation_repeated": false,
+    "training_repeated": false,
+    "shared_access_verified": true
+}

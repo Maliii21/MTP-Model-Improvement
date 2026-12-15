@@ -1,6 +1,6 @@
 # Proposal and Experiment Design (Issues 14–15)
 
-**Branch:** `feature/research-s4` | **Prepared:** 2 December 2026 | **Status:** draft for team review
+**Prepared:** 2 December 2026 | **Updated:** 15 December 2026 | **Status:** Phase 1 proposal, pending final team approval and Phase 2 implementation.
 
 The proposed schedule is a **team design choice, not a proven result**. Nothing in this document reports an Improved MTP measurement. Items that still need code or runs are marked *Pending*.
 
@@ -65,17 +65,23 @@ def aux_weight(update_idx, total_updates=500, start=0.1, end=0.9):
 #     loss = mtp_loss(outputs, ids, mask, loss_weights=(1.0, lam))
 ```
 
-The existing `mtp_loss(..., loss_weights=(w1, w2))` already accepts per-call weights, so no change to `models/mtp/loss.py` is required.
+The existing `mtp_loss(..., loss_weights=(w1, w2))` already accepts per-call weights, so the scheduled weights can be supplied without changing the core weighted-loss formulation. Additional validation and per-head loss reporting may require extending the loss implementation.
 
 ## 4. Hypothesis and declared target metric
 
-- **Hypothesis (H1).** Increasing the auxiliary weight from 0.1 to 0.9 gives lower head-1 validation perplexity than the fixed 0.5 weight, under an identical 500-update budget.
-- **Target metric, declared before any Phase 2 run:** validation perplexity of head 1 on the shared 1,931-block validation split (lower is better).
-- **Decision rule, declared in advance:**
-  - H1 is **supported** if the mean validation perplexity of Improved MTP is lower than that of Standard MTP *and* the gap is larger than the seed-to-seed spread measured for Standard MTP.
-  - Otherwise H1 is reported as **not supported** (including when results are inconclusive).
-  - Comparison with NTP is reported separately. A win over Standard MTP that still loses to NTP is described as "narrows the gap", not "beats the baseline".
-- With a single seed, any difference is **indicative only**.
+- **Hypothesis (H1):** Increasing the auxiliary weight from 0.1 to 0.9 reduces head-1 validation perplexity compared with Standard MTP using a fixed weight of 0.5 under the same training budget.
+
+- **Primary target metric:** Head-1 validation perplexity (lower is better).
+
+- **Decision rule:**
+  - Report the mean and sample standard deviation across seeds.
+  - H1 is supported if the mean perplexity of Improved MTP is lower than that of Standard MTP and the improvement exceeds one sample standard deviation of Standard MTP.
+  - Otherwise, report H1 as not supported or inconclusive.
+  - This threshold is a descriptive decision rule, not a formal statistical significance test.
+
+- **Single-seed results:** Indicative only.
+
+- **NTP comparison:** Report separately whether Improved MTP narrows the gap or outperforms Base NTP.
 
 ## 5. Phase 2 experiment design
 
@@ -110,25 +116,35 @@ Only λ(t) differs between B, C, D and E.
 
 ### 5.4 Seeds and budget
 
-- **Plan:** 3 seeds (42, 43, 44) per arm, reported as mean ± standard deviation with per-seed values. Report single-seed results as indicative if fewer runs finish.
-- **Estimated GPU time** from recorded Phase 1 times (a rough planning figure that excludes data loading and evaluation): NTP ≈ 104 s, each MTP-type arm ≈ 159 s, so one seed of all five arms ≈ 12 minutes and three seeds ≈ 37 minutes on a T4.
-- The existing seed-42 runs for arms A and B can be reused because their training code is unchanged. One caveat: `results/comparison.md` lists the producing revision of the Standard MTP run as unconfirmed; if it cannot be confirmed, rerun arm B with the current code. Seeds 43 and 44 need a seed argument that the trainers do not have yet (the seed is currently read from the shared config).
+- Planned seeds: 42, 43, and 44.
+- Successful optimizer updates: 500 per run.
+- All five experimental arms use matched training settings.
+- Report individual seed results and mean ± sample standard deviation.
+- Estimated training time for all five arms is approximately 12 minutes per seed on a Tesla T4, excluding setup and evaluation.
+- Existing Phase 1 runs may be reused only if their provenance and experimental compatibility are verified.
+- Otherwise, rerun the affected baselines using the current implementation.
+- Record dataset and pretrained model revisions, data fingerprints, hardware, software versions, configuration, and checkpoint hashes.
+- Store each experiment in a separate output directory to preserve historical results.
 
 ### 5.5 Interpreting outcomes
 
-| Outcome | Reading |
+| Outcome | Interpretation |
 |---|---|
-| C < B, and D ≥ C | Supports H1 and the ordering explanation |
-| C < B, but D ≤ C | Gain is not explained by ordering; report honestly |
-| E ≤ C | A small constant weight is as good or better; scheduling adds nothing |
-| C ≈ B (within seed spread) | Inconclusive; report as a negative result |
-| C > B | Schedule hurts; report and discuss (for example the 0.9 endpoint) |
+| C improves over B beyond the declared threshold | Supports H1 |
+| C outperforms both B and D | Evidence consistent with the increasing-weight schedule |
+| D matches or outperforms C | Increasing order is not shown to be beneficial |
+| E matches or outperforms C | No demonstrated advantage over a low constant weight |
+| C and B differ within the declared threshold | Inconclusive |
+| C performs worse than B | Negative result |
+| C outperforms A | Improved MTP outperforms Base NTP on the target metric |
+
+All comparisons must report seed-level results and variability where available.
 
 ## 6. Parameter and compute differences to discuss in the paper
 
 - **Parameters.** NTP has 81.9M parameters. All MTP arms have 120.5M: the +2 head is an untied 768 x 50,257 matrix (38,597,376 parameters). The comparison with NTP is **not parameter-matched**, unlike the comparisons in Gloeckle et al.
 - **Compute and memory.** In Phase 1, MTP took 52% longer and used 41% more peak allocated memory than NTP. Improved MTP changes only a scalar, so arms B to E should cost about the same; any difference between them is run-to-run noise to be reported, not an effect of the schedule.
-- **Evaluation cost** is identical, since only head 1 is scored.
+- **Evaluation cost.** All models use the same head-1 scoring protocol for the primary comparison. Actual evaluation compute may differ because of architectural differences and auxiliary-head calculations.
 
 ## 7. Risks and negative results to report
 

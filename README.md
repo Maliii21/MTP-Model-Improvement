@@ -2,7 +2,7 @@
 
 Course project for *Selected Topics in Artificial Intelligence*. We implement and evaluate Multi-Token Prediction (MTP) as an alternative to standard Next-Token Prediction (NTP) in a causal language model, then propose and test an improvement under controlled, reproducible conditions.
 
-**Status:** Phase 1 implementation and comparison are reported complete in the team draft; research deliverables are pending final team review. The improvement proposal is written and **not yet evaluated**; its results are Phase 2 work.
+**Status:** Phase 1 implementation, training, evaluation, and comparison are complete. All 91 existing tests passed, and the comparison artifacts were successfully reproduced. The research proposal and draft paper are prepared for final team review. Phase 2 implementation and experiments are pending.
 
 ## Objectives
 
@@ -185,6 +185,52 @@ Standard MTP did not outperform NTP in this experiment: perplexity was approxima
 
 ![Base NTP training loss](results/figures/base_ntp_training_loss.png)
 
+### Validation Metrics Comparison
+
+![Validation Metrics](results/figures/validation_metrics.png)
+
+### Training Cost Comparison
+
+![Training Cost](results/figures/training_cost.png)
+
+## Proposed Improvement (Phase 2)
+
+The proposed method is **Scheduled Auxiliary Loss Weighting**.
+
+Instead of using a fixed auxiliary loss weight of 0.5,
+the proposed method increases the weight linearly
+from 0.1 to 0.9 throughout training.
+
+$$
+L = L_1 + \lambda(t)L_2
+$$
+
+$$
+\lambda(t) = 0.1 + 0.8\frac{t}{N-1}
+$$
+
+The schedule preserves the mean auxiliary weight of 0.5
+while changing its distribution over training.
+
+The architecture and parameter count remain unchanged
+relative to Standard MTP.
+
+**Primary target metric:** Head-1 validation perplexity.
+
+| Experiment | Auxiliary Weight |
+|---|---|
+| Base NTP | No auxiliary head |
+| Standard MTP | Constant 0.5 |
+| Improved MTP | Linear 0.1 to 0.9 |
+| Ablation 1 | Reverse 0.9 to 0.1 |
+| Ablation 2 | Constant 0.1 |
+
+![Proposed Weight Schedules](research/draft_paper/figures/schedule.png)
+
+The proposed improvement has not yet been evaluated.
+See [Experiment Proposal](research/proposal.md) for the
+complete experimental protocol.
+
 ## Repository Structure
 
 ```text
@@ -207,21 +253,44 @@ MTP-Model-Improvement/
 
 ## Setup
 
-The commands and environment versions below are taken from the Student 4 handover and should be checked against the merged code and dependency file before execution.
+Python 3.13 is recommended.
 
-Python 3.13 is recommended (the recorded runs used 3.13.2 locally and 3.13.16 on Colab).
+The local verification was completed using Python 3.13.1
+on Windows with CPU-only PyTorch.
+
+### Windows (CPU)
+
+```powershell
+git clone https://github.com/Maliii21/MTP-Model-Improvement.git
+cd MTP-Model-Improvement
+
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+### Linux / macOS
 
 ```bash
 git clone https://github.com/Maliii21/MTP-Model-Improvement.git
 cd MTP-Model-Improvement
-python -m venv .venv
-source .venv/bin/activate          # Windows PowerShell: .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+
+python3.13 -m venv .venv
+source .venv/bin/activate
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip check
 ```
 
-`requirements.txt` pins the versions recorded in the project results. For a CPU-only machine, install PyTorch from the CPU index first:
-`pip install "torch==2.14.1+cpu" --index-url https://download.pytorch.org/whl/cpu`.
-On Colab, if the built-in `venv` fails at `ensurepip`, use `virtualenv` (see `results/comparison.md`).
+Local CPU execution is intended for development, testing,
+and comparison reproduction.
+
+Full model training should be performed on a CUDA-enabled GPU.
 
 ## Google Colab
 
@@ -265,6 +334,48 @@ python -m evaluation.compare \
 
 Use an explicit `--output`/`--csv`/`--figures-dir` outside `results/` when reproducing, so the verified artifacts in `results/` are not overwritten.
 
+## Testing and Verification
+
+The repository was verified locally on 15 December 2026.
+
+| Verification | Result |
+|---|---|
+| Python | 3.13.1 |
+| PyTorch | 2.14.1+cpu |
+| Transformers | 5.22.1 |
+| Datasets | 4.8.5 |
+| Dependency check | Passed |
+| Original tests | 91 passed |
+| New NTP pilot tests | 6 passed |
+| Total tests | 97 passed |
+| Failed tests | 0 |
+| Full test suite duration | 12.84 seconds |
+| Comparison CSV reproduction | Byte-identical |
+| Comparison figures | Regenerated |
+
+Run the test suite:
+
+```bash
+python -m pytest tests/ -v
+```
+
+Reproduce the comparison artifacts:
+
+```bash
+python -m evaluation.compare --csv reproduced/metrics.csv --figures-dir reproduced/figures
+```
+
+The reproduced CSV matched the original SHA-256:
+
+```text
+EC4CB3B4A27524E8F41CC613FE80D80DD0B4A69A45EDB7495A0A697C30111CF6
+```
+
+This verifies reproduction of the comparison artifacts
+from recorded metrics, not reproduction of model training.
+
+See [Detailed Comparison](results/comparison.md).
+
 ## Checkpoint Access
 
 Checkpoints are not stored in Git (`.gitignore`). They are produced by the training commands above.
@@ -281,15 +392,59 @@ Standard MTP training must start from the original pretrained DistilGPT2 weights
 
  After download, place them in `checkpoints/base_ntp/` and `checkpoints/standard_mtp/` and compare the hashes above (`sha256sum <file>`). Because training is not guaranteed to be bit-identical across environments, re-trained checkpoints may differ from these hashes; the evaluation then reports their own metrics.
 
+### Base NTP Checkpoint Verification
+
+The original Base NTP checkpoint was verified on
+15 December 2026.
+
+- SHA-256 integrity check: Passed.
+- Model and tokenizer loading: Passed.
+- Parameter count: 81,912,576.
+- Forward pass and finite logits: Passed.
+- Saved metrics verification: Passed.
+
+[Download Base NTP Checkpoint](https://drive.google.com/drive/folders/1cx5kQYdOqWW02Cr7oR0YHETiXF-y8_Kx)
+
+[Checkpoint Verification Report](results/base_ntp_checkpoint_verification.json)
+
+Verification was performed on CPU without retraining
+or repeating the full validation evaluation.
+
+### Standard MTP Checkpoint Status
+
+[Standard MTP Shared Folder](https://drive.google.com/drive/folders/1kAnvRwgNWDTuuNKBMLVMz1d6kzKJAHzU)
+
+The shared folder contains configuration files, tokenizer files,
+training logs, metrics, and verification rerun provenance.
+
+The verification rerun reproduced the recorded validation
+loss, perplexity, and top-1 accuracy.
+
+However, the model.pt weights file is currently unavailable.
+Independent checkpoint integrity and loading verification
+remain pending.
+
+The original Phase 1 experimental results remain unchanged.
+
 ## Reproduction Steps
 
-1. Create the environment (Setup) and run `python -m pytest tests/ -v` (86 tests passed in the recorded CPU run).
-2. Train Base NTP and Standard MTP with the shared config (seed 42, 500 updates).
-3. Evaluate both checkpoints with `evaluation.evaluate` (expect 1,931 blocks and 245,237 targets per model).
-4. Rebuild the comparison with `evaluation.compare`.
-5. Compare against `results/metrics.csv`. Expect close but possibly non-identical values.
+1. Create the environment and install the pinned dependencies.
+2. Run the test suite (91 existing tests passed).
+3. Reproduce the comparison from the recorded metrics.
+4. Obtain and verify the original model checkpoints.
+5. Evaluate both checkpoints using the shared evaluator.
+6. Optionally retrain both models on a CUDA-enabled GPU
+   using the shared configuration.
 
-Known provenance notes (details in `results/comparison.md`): the WikiText revision was not pinned (the validation blocks are fingerprinted by SHA-256), and the producing revision of the Standard MTP run is unconfirmed.
+The recorded validation evaluation contains 1,931 blocks
+and 245,237 valid next-token targets per model.
+
+Historical limitations include the unpinned dataset revision,
+the unrecorded pretrained snapshot, and the unconfirmed
+original Standard MTP producing revision.
+
+Retraining may produce different checkpoint hashes and metrics.
+Preserve all historical Phase 1 artifacts.
 
 ## Research and Paper
 
@@ -297,10 +452,16 @@ Known provenance notes (details in `results/comparison.md`): the WikiText revisi
 - [`research/proposal.md`](research/proposal.md): scheduled-weighting proposal, Phase 2 design, ablations, pre-declared target metric.
 - [`research/draft_paper/`](research/draft_paper/): IEEE conference draft (LaTeX source and PDF). Phase 2 results are marked *Pending*. The final Phase 2 paper must be IEEE two-column, 4-6 pages excluding references.
 
-## Reused Code and AI Disclosure
+## Reused Resources and AI Assistance
 
-- **Reused libraries and assets:** Hugging Face Transformers (`AutoModelForCausalLM`, `distilbert/distilgpt2`), Hugging Face Datasets (`Salesforce/wikitext`), PyTorch. No code from the cited papers is identified in this repository.
-- **AI assistance:** the first drafts of `research/references.md`, `research/proposal.md`, the draft paper and original Student 4 README draft were prepared with an AI assistant (Claude, Anthropic), as reported by Student 4. ChatGPT assisted with the NTP workflow and this README revision; the team is responsible for verifying them. **[TEAM TO COMPLETE: disclose any AI assistance used for the project code, with tools and files.]**
+The project uses PyTorch, Hugging Face Transformers,
+DistilGPT2, and Hugging Face Datasets.
+
+ChatGPT and Claude assisted with implementation guidance,
+debugging, research drafting, and documentation.
+
+The team is responsible for reviewing, testing,
+and validating the submitted work.
 
 ## Team Members and Responsibilities
 
@@ -317,7 +478,7 @@ All team members contribute to the research paper and technical discussion.
 
 ### Phase 1 (Week 11)
 
-- [x] Prepare dataset and reproducible data splits.
+- [x] Prepare dataset and data splits.
 - [x] Implement tokenization pipeline.
 - [x] Implement and train Base NTP.
 - [x] Implement and train Standard MTP.
@@ -325,8 +486,13 @@ All team members contribute to the research paper and technical discussion.
 - [x] Verify gradient flow.
 - [x] Implement unified evaluation.
 - [x] Compare Base NTP and Standard MTP.
-- [ ] Research and propose an improvement (drafted, pending team review).
-- [ ] Prepare the draft research paper (drafted, pending team review).
+- [x] Prepare literature review.
+- [x] Draft improvement proposal.
+- [x] Prepare draft research paper.
+- [x] Verify all 91 existing tests.
+- [x] Reproduce comparison artifacts.
+- [ ] Verify original checkpoint access and provenance.
+- [ ] Complete final team review.
 
 ### Phase 2 (Week 13)
 
