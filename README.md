@@ -17,7 +17,8 @@ An independent KV-cache inference optimization is also implemented and benchmark
 - [x] Final IEEE research paper.
 - [x] Bonus: KV-cache implementation, benchmark, and working demo.
 - [x] Final checkpoint sharing verification.
-- [ ] Final presentation and main model demonstration.
+- [x] Main working model demonstration.
+- [ ] Final presentation.
 - [ ] Final team review and submission.
 
 ## Key Findings
@@ -603,6 +604,8 @@ MTP-Model-Improvement/
 │   ├── benchmark.py
 │   ├── README.md
 │   └── MTP_Bonus_KV_Cache.ipynb
+├── demo/
+│   └── MTP_Final_Demo.ipynb
 ├── research/
 │   ├── references.md
 │   ├── proposal.md
@@ -968,6 +971,36 @@ The team is responsible for reviewing, testing, understanding, and validating th
 9. [PyTorch Documentation](https://pytorch.org/docs/stable/)
 
 Complete academic references are included in the [Final Research Paper](research/draft_paper/main.pdf).
+
+
+## Main Working Demo
+
+The final interactive demonstration loads the three trained Phase 2
+models using their seed-42 checkpoints:
+
+- Base NTP
+- Standard MTP
+- Improved MTP
+
+The notebook includes:
+
+- Checkpoint identity verification.
+- Shared tokenizer verification.
+- Model parameter and forward-pass checks.
+- Interactive top-k token predictions.
+- Primary and auxiliary prediction-head comparisons.
+- Recorded three-seed experimental results.
+- Ablation results and computational cost figures.
+- Verification of the predefined improvement criterion.
+
+The demo uses existing trained checkpoints and does not perform
+additional training or evaluation.
+
+**Resources:**
+
+- [Main Demo Notebook](demo/MTP_Final_Demo.ipynb)
+- [Open in Google Colab](https://colab.research.google.com/drive/1yUKX34T7TdZYrIBp5nOFkVaMCVIQWC5n)
+- [Phase 2 Checkpoints](https://drive.google.com/drive/folders/1wmRcHVzfwkoaHNo0EVBB5-uUSYVqEuhi?usp=sharing)
 
 ## Conclusion
 
