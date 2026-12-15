@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "experiment_name": "base_ntp",
+  "seed": 42,
+  "run_type": "final",
+  "checkpoint_sha256": "479d564a0705177d90b01c03cd28f56676f87063a4a050bed3a5a39ae2517513",
+  "evaluation_precision": "float32",
+  "evaluation_device": "cuda",
+  "evaluation_batch_size": 4,
+  "splits": {
+    "validation": {
+      "head1": {
+        "loss": 3.700431005063151,
+        "perplexity": 40.4647411104313,
+        "top1_accuracy": 0.35457944763636806,
+        "evaluation_tokens": 245237
+      }
+    },
+    "test": {
+      "head1": {
+        "loss": 3.6901129719782215,
+        "perplexity": 40.049371158414225,
+        "top1_accuracy": 0.3550601136448545,
+        "evaluation_tokens": 281051
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "experiment_name": "reverse_mtp",
+  "seed": 43,
+  "run_type": "final",
+  "checkpoint_sha256": "3e7616d9508f64cd8fa9a11af6e3c4c58e78bf57c31020353f8eafdad37a8559",
+  "evaluation_precision": "float32",
+  "evaluation_device": "cuda",
+  "evaluation_batch_size": 4,
+  "splits": {
+    "validation": {
+      "head1": {
+        "loss": 3.744347744378238,
+        "perplexity": 42.281419928988655,
+        "top1_accuracy": 0.35083205225965086,
+        "evaluation_tokens": 245237
+      },
+      "head2": {
+        "loss": 7.3488070812593635,
+        "perplexity": 1554.3412186715375,
+        "top1_accuracy": 0.10582558588772985,
+        "evaluation_tokens": 243306
+      }
+    },
+    "test": {
+      "head1": {
+        "loss": 3.736247644661592,
+        "perplexity": 41.94031954995445,
+        "top1_accuracy": 0.35203930959149765,
+        "evaluation_tokens": 281051
+      },
+      "head2": {
+        "loss": 7.379553556508954,
+        "perplexity": 1602.874015401754,
+        "top1_accuracy": 0.1039743506982549,
+        "evaluation_tokens": 278838
+      }
+    }
+  }
+}

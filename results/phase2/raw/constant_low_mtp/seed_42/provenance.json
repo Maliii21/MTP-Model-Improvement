@@ -1,0 +1,59 @@
+{
+    "schema_version": 1,
+    "experiment_name": "constant_low_mtp",
+    "run_type": "final",
+    "seed": 42,
+    "model": {
+        "name": "distilbert/distilgpt2",
+        "revision": "2290a62682d06624634c1f46a6ad5be0f47f38aa"
+    },
+    "dataset": {
+        "name": "Salesforce/wikitext",
+        "configuration": "wikitext-2-raw-v1",
+        "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+        "sequence_length": 128,
+        "splits": {
+            "test": {
+                "sequences": 2213,
+                "blocks_sha256": "2dcfd91291b9171d5f713cfd8183068b41838386cf754ff0d6709276661d3928"
+            },
+            "train": {
+                "sequences": 18686,
+                "blocks_sha256": "6565d27017ff66ef256e554b2b8d8f739c4e880670b89d8c173360d44189fbe5"
+            },
+            "validation": {
+                "sequences": 1931,
+                "blocks_sha256": "1ecbc24fcfb8b65874c2e784624d02b31898685adfc6794b224970c7ad91f318"
+            }
+        }
+    },
+    "tokenizer": {
+        "vocabulary_size": 50257,
+        "sha256": "0299ccc93d1a39dd1b658f788bef1e8fc35c62a51233da800475843e7d94a8aa"
+    },
+    "environment": {
+        "python": "3.13.18",
+        "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+        "torch": "2.14.1+cu130",
+        "transformers": "5.22.1",
+        "datasets": "4.8.5",
+        "numpy": "2.4.6",
+        "cuda": "13.0",
+        "cudnn": 92900,
+        "device": "cuda",
+        "gpu": "Tesla T4",
+        "gpu_count": 1,
+        "deterministic_algorithms": false,
+        "cudnn_deterministic": false,
+        "cudnn_benchmark": false
+    },
+    "git": {
+        "code_commit": "8084a273e04383904f0c36175a6cd838076d553c",
+        "working_tree_dirty": false
+    },
+    "checkpoint": {
+        "filename": "model.pt",
+        "size_bytes": 482064854,
+        "checkpoint_sha256": "c2fffac19fd31fd1d3baa8569dfd907095843d4361d2a0081e2c0182829c0a6d"
+    }
+}
